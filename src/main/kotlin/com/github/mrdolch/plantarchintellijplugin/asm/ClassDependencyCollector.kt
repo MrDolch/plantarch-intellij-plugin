@@ -4,9 +4,6 @@ import org.objectweb.asm.*
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
 
-val containerToKlasse: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
-private val enumOwners = mutableSetOf<String>()
-
 class ClassDependencyCollector(private val containers: Containers, private val edgesOut: MutableSet<Edge>) :
     ClassVisitor(Opcodes.ASM9) {
 
@@ -33,7 +30,7 @@ class ClassDependencyCollector(private val containers: Containers, private val e
     hasAnyComponentN = false
 
     if ((access and Opcodes.ACC_ENUM) != 0 || superName == "java/lang/Enum") {
-      enumOwners += name
+      containers.markEnumOwner(name)
     }
     if (superName != null && superName != "java/lang/Object") {
       edgesOut += Edge(owner, toKlasse(superName), DepKind.EXTENDS, "")
@@ -170,7 +167,7 @@ class ClassDependencyCollector(private val containers: Containers, private val e
           (name == "equals" && desc == "(Ljava/lang/Object;)Z")
 
   private fun isEnumSynthetic(ownerInternal: String, name: String, desc: String): Boolean {
-    if (ownerInternal !in enumOwners) return false
+    if (!containers.isEnumOwner(ownerInternal)) return false
     // Klassische JVM-Enum-Helpers
     if (name == "values" && desc.startsWith("()[L")) return true
     if (name == "valueOf" && desc.startsWith("(Ljava/lang/String;)")) return true
@@ -213,9 +210,7 @@ class ClassDependencyCollector(private val containers: Containers, private val e
     val fullname = internal.replace('/', '.').substringBefore("$")
     val klassenart = toKlassenart(access)
     val container = containers.getContainerOfClass(fullname)
-    return containerToKlasse
-        .computeIfAbsent(container) { mutableMapOf() }
-        .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
+    return containers.getOrCreateKlasse(container, fullname, klassenart)
         .apply { if (access > 0 && !internal.contains("$")) this.klassenart = klassenart }
   }
 

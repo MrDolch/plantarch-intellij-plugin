@@ -22,12 +22,25 @@ class Containers {
 
   private val nameZuContainer = mutableMapOf<String, Container>()
   private val klassenZuContainer: MutableMap<String, Container> = mutableMapOf()
+  private val containerToKlasse: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
+  private val enumOwners = mutableSetOf<String>()
 
   fun getContainers() = nameZuContainer.values.toSet()
 
   fun getJarContainers() = getContainers().filter { it.name.endsWith(".jar") }
 
   fun getContainerOfClass(fullname: String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
+
+  fun getOrCreateKlasse(container: Container, fullname: String, klassenart: Klassenart): Klasse =
+      containerToKlasse
+          .computeIfAbsent(container) { mutableMapOf() }
+          .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
+
+  fun markEnumOwner(internalName: String) {
+    enumOwners += internalName
+  }
+
+  fun isEnumOwner(internalName: String): Boolean = internalName in enumOwners
 
   fun addLibrary(path: Path) {
     val name =
@@ -104,10 +117,5 @@ class Containers {
           .filter { it != "module-info" }
           .toList()
     }
-  }
-
-  fun clear() {
-    nameZuContainer.clear()
-    klassenZuContainer.clear()
   }
 }

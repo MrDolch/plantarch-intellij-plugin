@@ -51,7 +51,8 @@ dependencies {
     exclude(group = "xerces", module = "xercesImpl")
     exclude(group = "xml-apis", module = "xml-apis")
   }
-  // Falls weitere Batik-Module verwendet werden:
+  // Required at runtime: PNGTranscoder loads its PNG write adapters
+  // (org.apache.batik.ext.awt.image.codec.*) from this module via reflection
   implementation("org.apache.xmlgraphics:batik-codec:1.19") {
     exclude(group = "xerces", module = "xercesImpl")
     exclude(group = "xml-apis", module = "xml-apis")
@@ -157,6 +158,22 @@ tasks {
   wrapper { gradleVersion = providers.gradleProperty("gradleVersion").get() }
 
   publishPlugin { dependsOn(patchChangelog) }
+
+  // The sandbox IDE (platform 2024.2) fails at startup with
+  // "Cannot init component state (GradleJvmSupportMatrix)": the downloaded
+  // Gradle-JVM compatibility data contains Java 25+, which the platform's
+  // JavaVersion parser doesn't know yet (JetBrains issue MPS-38662, fixed in
+  // newer platforms). Remove the persisted sandbox state before each run so
+  // the IDE starts with a clean default state instead.
+  matching { it.name == "runIde" || it.name == "runIdeForUiTests" }.configureEach {
+    val sandboxDir = layout.buildDirectory.dir("idea-sandbox")
+    doFirst {
+      sandboxDir.get().asFile
+        .walkTopDown()
+        .filter { it.isFile && it.name == "app-internal-state.db" && it.parentFile.name == "config" }
+        .forEach { it.delete() }
+    }
+  }
 }
 
 intellijPlatformTesting {

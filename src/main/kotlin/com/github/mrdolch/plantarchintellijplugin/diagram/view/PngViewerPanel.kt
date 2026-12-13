@@ -11,7 +11,6 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.Messages
-import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import java.awt.*
@@ -22,10 +21,10 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
 import java.awt.image.BufferedImage
-import java.io.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Serializable
+import java.io.StringReader
 import java.nio.charset.StandardCharsets
 import javax.imageio.ImageIO
 import javax.swing.ButtonGroup
@@ -37,7 +36,6 @@ import javax.swing.JPanel
 import javax.swing.JPopupMenu
 import javax.swing.JRadioButtonMenuItem
 import javax.swing.JTextField
-import kotlin.math.max
 import kotlin.reflect.KMutableProperty1
 import net.sourceforge.plantuml.FileFormat
 import net.sourceforge.plantuml.FileFormatOption
@@ -112,7 +110,6 @@ class PngViewerPanel(
           )
           .notify(project)
     }
-    //setPlantumlLimitSize()
     image = renderPngFromSvg(svg)
     preferredSize = Dimension(image.width, image.height)
     classNameBounds = collectSvgClassBoxes(svg).associate { it.asEntry() }
