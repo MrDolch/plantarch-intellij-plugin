@@ -11,6 +11,7 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.Messages
+import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import java.awt.*
@@ -21,6 +22,7 @@ import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
 import java.awt.image.BufferedImage
+import java.io.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Serializable
@@ -40,6 +42,9 @@ import kotlin.reflect.KMutableProperty1
 import net.sourceforge.plantuml.FileFormat
 import net.sourceforge.plantuml.FileFormatOption
 import net.sourceforge.plantuml.SourceStringReader
+import org.apache.batik.transcoder.TranscoderInput
+import org.apache.batik.transcoder.TranscoderOutput
+import org.apache.batik.transcoder.image.PNGTranscoder
 
 class PngViewerPanel(
     puml: String,
@@ -107,8 +112,8 @@ class PngViewerPanel(
           )
           .notify(project)
     }
-    setPlantumlLimitSize()
-    image = renderPng(puml)
+    //setPlantumlLimitSize()
+    image = renderPngFromSvg(svg)
     preferredSize = Dimension(image.width, image.height)
     classNameBounds = collectSvgClassBoxes(svg).associate { it.asEntry() }
     val collectSvgTitleAndCaption = collectSvgTitleAndCaption(svg)
@@ -126,24 +131,19 @@ class PngViewerPanel(
     updateUI()
   }
 
-  private fun setPlantumlLimitSize() {
-    val minWidth =
-        Regex("""<svg[^>]*\bwidth\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?["']""")
-            .find(svg)
-            ?.groupValues
-            ?.get(1)
-            ?.toInt() ?: 4096
-    val minHeight =
-        Regex("""<svg[^>]*\bheight\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?["']""")
-            .find(svg)
-            ?.groupValues
-            ?.get(1)
-            ?.toInt() ?: 4096
-    System.setProperty("PLANTUML_LIMIT_SIZE", (32 + max(minWidth, minHeight)).toString())
-  }
+  fun renderPngFromSvg(svg: String): BufferedImage {
+    val transcoder = PNGTranscoder().apply {
+      addTranscodingHint(PNGTranscoder.KEY_BACKGROUND_COLOR, Color.WHITE)
+    }
 
-  fun renderPng(puml: String): BufferedImage =
-      ImageIO.read(renderDiagram(puml, FileFormat.PNG).inputStream())
+    val input = TranscoderInput(StringReader(svg))
+    val outStream = ByteArrayOutputStream()
+    val output = TranscoderOutput(outStream)
+
+    transcoder.transcode(input, output)
+    outStream.flush()
+    return ImageIO.read(ByteArrayInputStream(outStream.toByteArray()))
+  }
 
   fun renderSvg(puml: String): String = String(renderDiagram(puml, FileFormat.SVG))
 

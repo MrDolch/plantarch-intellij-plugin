@@ -4,10 +4,10 @@ import org.objectweb.asm.*
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
 
-val containers: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
+val containerToKlasse: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
 private val enumOwners = mutableSetOf<String>()
 
-class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
+class ClassDependencyCollector(private val containers: Containers, private val edgesOut: MutableSet<Edge>) :
     ClassVisitor(Opcodes.ASM9) {
 
   private lateinit var owner: Klasse
@@ -121,7 +121,7 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
           desc: String,
           itf: Boolean,
       ) {
-        if (!isIgnoredCall(owner2, name, desc, itf, opcode)) {
+        if (!isIgnoredCall(owner2, name, desc, opcode)) {
           edgesOut += Edge(owner, toKlasse(owner2), DepKind.METHOD_CALL, name)
         }
         addMethodDescEdges(owner, desc, edgesOut)
@@ -189,7 +189,6 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
       ownerInternal: String,
       name: String,
       desc: String,
-      itf: Boolean,
       opcode: Int,
   ): Boolean {
     // 1) Object-Basics (auch wenn über Interface-Typ aufgerufen)
@@ -213,8 +212,8 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
   private fun toKlasse(internal: String, access: Int = 0): Klasse {
     val fullname = internal.replace('/', '.').substringBefore("$")
     val klassenart = toKlassenart(access)
-    val container = Containers.getContainerOfClass(fullname)
-    return containers
+    val container = containers.getContainerOfClass(fullname)
+    return containerToKlasse
         .computeIfAbsent(container) { mutableMapOf() }
         .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
         .apply { if (access > 0 && !internal.contains("$")) this.klassenart = klassenart }

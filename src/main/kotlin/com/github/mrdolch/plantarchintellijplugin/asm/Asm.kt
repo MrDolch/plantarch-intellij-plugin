@@ -115,16 +115,22 @@ object Asm {
   private const val OPTIONS = ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
 
   fun renderDiagram(parameters: Parameters): Result {
-    parameters.libraryPaths.forEach { Containers.addLibrary(it) }
-    parameters.classPaths.forEach { Containers.addLibrary(it) }
+    val containers = Containers()
+    parameters.libraryPaths.forEach { containers.addLibrary(it) }
+    parameters.classPaths.forEach { containers.addLibrary(it) }
 
     val promotedJars: Set<Path> =
         findJarsContainingClasses(parameters.libraryPaths, parameters.classesToAnalyze)
 
     val effectiveRoots = parameters.classPaths.toMutableSet().apply { addAll(promotedJars) }
 
-    val classDeps = scanClassPath(effectiveRoots)
-    return toPlantUml(classDeps, parameters, promotedJars.map { it.fileName.toString() }.toSet())
+    val classDeps = scanClassPath(containers, effectiveRoots)
+    return toPlantUml(
+        classDeps,
+        parameters,
+        promotedJars.map { it.fileName.toString() }.toSet(),
+        containers,
+    )
   }
 
   private fun findJarsContainingClasses(
@@ -145,7 +151,7 @@ object Asm {
     return result
   }
 
-  fun scanClassPath(roots: Set<Path>): Set<ClassDeps> {
+  fun scanClassPath(containers: Containers, roots: Set<Path>): Set<ClassDeps> {
     val edges = linkedSetOf<Edge>()
     roots.forEach { root ->
       when {
@@ -153,7 +159,7 @@ object Asm {
             Files.walk(root).use { stream ->
               stream
                   .filter { it.toString().endsWith(".class") }
-                  .forEach { p -> collectEdges(Files.newInputStream(p), edges) }
+                  .forEach { p -> collectEdges(containers, Files.newInputStream(p), edges) }
             }
 
         root.toString().endsWith(".jar") ->
@@ -162,7 +168,7 @@ object Asm {
               jar.entries()
                   .asSequence()
                   .filter { it.name.endsWith(".class") }
-                  .forEach { e -> collectEdges(jar.getInputStream(e), edges) }
+                  .forEach { e -> collectEdges(containers, jar.getInputStream(e), edges) }
             }
       }
     }
@@ -174,10 +180,21 @@ object Asm {
         .toSet()
   }
 
-  private fun collectEdges(inputStream: InputStream, edges: LinkedHashSet<Edge>) =
-      inputStream.use { ins -> ClassReader(ins).accept(ClassDependencyCollector(edges), OPTIONS) }
+  private fun collectEdges(
+      containers: Containers,
+      inputStream: InputStream,
+      edges: LinkedHashSet<Edge>,
+  ) =
+      inputStream.use { ins ->
+        ClassReader(ins).accept(ClassDependencyCollector(containers, edges), OPTIONS)
+      }
 
-  fun toPlantUml(deps: Set<ClassDeps>, job: Parameters, promotedJarNames: Set<String>): Result {
+  fun toPlantUml(
+      deps: Set<ClassDeps>,
+      job: Parameters,
+      promotedJarNames: Set<String>,
+      containers: Containers,
+  ): Result {
     val classesToAnalyze = job.classesToAnalyze
     val mainDeps = deps.filter { classesToAnalyze.contains(it.owner.fullname) }
     val klassenInFocus = (mainDeps.map { it.owner }).toSet()
@@ -331,7 +348,7 @@ object Asm {
         .forEach { uml.appendLine(it) }
 
     // libraries
-    val jarContainers = Containers.getJarContainers()
+    val jarContainers = containers.getJarContainers()
 
     val edgesToContainers =
         mainDeps

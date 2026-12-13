@@ -50,7 +50,6 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
     }
     val compileNowButton =
         JButton("Clear Cache").apply { addActionListener {
-          Containers.clear()
           renderDiagram(false) }
         }
     val renderNowButton = JButton("Render now").apply { addActionListener { onChange() } }

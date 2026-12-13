@@ -46,6 +46,17 @@ dependencies {
   implementation("org.ow2.asm:asm:9.7.1")
   implementation("org.ow2.asm:asm-commons:9.7.1")
 
+  // Batik ohne Xerces & xml-apis einbinden
+  implementation("org.apache.xmlgraphics:batik-transcoder:1.19") {
+    exclude(group = "xerces", module = "xercesImpl")
+    exclude(group = "xml-apis", module = "xml-apis")
+  }
+  // Falls weitere Batik-Module verwendet werden:
+  implementation("org.apache.xmlgraphics:batik-codec:1.19") {
+    exclude(group = "xerces", module = "xercesImpl")
+    exclude(group = "xml-apis", module = "xml-apis")
+  }
+
   // IntelliJ Platform Gradle Plugin Dependencies Extension - read more:
   // https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
   intellijPlatform {

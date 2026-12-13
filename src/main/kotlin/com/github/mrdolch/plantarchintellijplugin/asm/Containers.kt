@@ -15,15 +15,19 @@ data class Container(val name: String, val id: String = name.toMd5())
 fun String.toMd5(): String =
     MessageDigest.getInstance("MD5").digest(toByteArray()).joinToString("") { "%02x".format(it) }
 
-object Containers {
-  val UNKNOWN: Container = Container("unknown")
+class Containers {
+  companion object {
+    val UNKNOWN: Container = Container("unknown")
+  }
+
   private val nameZuContainer = mutableMapOf<String, Container>()
   private val klassenZuContainer: MutableMap<String, Container> = mutableMapOf()
 
   fun getContainers() = nameZuContainer.values.toSet()
 
   fun getJarContainers() = getContainers().filter { it.name.endsWith(".jar") }
-  fun getContainerOfClass(fullname:String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
+
+  fun getContainerOfClass(fullname: String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
 
   fun addLibrary(path: Path) {
     val name =
