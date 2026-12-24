@@ -152,7 +152,20 @@ changelog {
 }
 
 // Configure Gradle Kover Plugin - read more: https://github.com/Kotlin/kotlinx-kover#configuration
-kover { reports { total { xml { onCheck = true } } } }
+kover {
+  currentProject {
+    instrumentation {
+      // The uiTest task drives a sandbox IDE via robot-server and must never
+      // run as part of `check`/`build` (see scripts/run-ui-tests.sh). Kover's
+      // artifact generation normally depends on *all* Test tasks, which would
+      // pull uiTest into `check` via the xml report's onCheck=true below.
+      // Excluding it here keeps coverage reporting for `test` intact while
+      // uiTest stays runnable explicitly (without instrumentation).
+      disabledForTestTasks.add("uiTest")
+    }
+  }
+  reports { total { xml { onCheck = true } } }
+}
 
 tasks {
   wrapper { gradleVersion = providers.gradleProperty("gradleVersion").get() }
