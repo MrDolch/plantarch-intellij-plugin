@@ -164,7 +164,6 @@ object Asm {
 
         root.toString().endsWith(".jar") ->
             JarFile(root.toFile()).use { jar ->
-              println(root)
               jar.entries()
                   .asSequence()
                   .filter { it.name.endsWith(".class") }
