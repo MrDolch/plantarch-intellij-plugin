@@ -72,6 +72,13 @@ data class Parameters(
     val targetPumlFile: String,
     val plantumlInlineOptions: String,
     val dependencyTypes: Set<DepKind>,
+    /**
+     * Set when the project failed to compile: the diagram then shows the compiler
+     * errors as a note (between title and caption) instead of analyzed classes.
+     * A non-null value means "build failed"; the list holds the captured compiler
+     * messages and may be empty (e.g. when the build was aborted without messages).
+     */
+    val compileError: List<String>? = null,
 )
 
 data class MarkerClasses(val values: Set<String>) {
@@ -115,6 +122,8 @@ object Asm {
   private const val OPTIONS = ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
 
   fun renderDiagram(parameters: Parameters): Result {
+    parameters.compileError?.let { return compileErrorResult(parameters, it) }
+
     val containers = Containers()
     parameters.libraryPaths.forEach { containers.addLibrary(it) }
     parameters.classPaths.forEach { containers.addLibrary(it) }
@@ -130,6 +139,34 @@ object Asm {
         parameters,
         promotedJars.map { it.fileName.toString() }.toSet(),
         containers,
+    )
+  }
+
+  /**
+   * Builds a diagram that only shows the build failure: a floating note with the
+   * compiler errors between title and caption, right where the classes would be.
+   */
+  private fun compileErrorResult(job: Parameters, messages: List<String>): Result {
+    val uml = StringBuilder("@startuml\n")
+    job.title?.let { uml.appendLine("title\n$it\nendtitle") }
+    uml.appendLine("note as PLANTARCH_BUILD_ERROR")
+    uml.appendLine("  <b>Build failed</b>")
+    uml.appendLine("  The project could not be compiled, so no diagram could be generated.")
+    if (messages.isNotEmpty()) {
+      uml.appendLine("  ----")
+      messages.forEach { uml.appendLine("  $it") }
+    }
+    uml.appendLine("end note")
+    job.caption?.let { uml.appendLine("caption\n$it\nendcaption") }
+    uml.appendLine(job.plantumlInlineOptions)
+    uml.appendLine("@enduml")
+    return Result(
+        emptySet(),
+        emptySet(),
+        emptySet(),
+        uml.toString(),
+        emptySet(),
+        job.classPaths,
     )
   }
 
@@ -194,6 +231,8 @@ object Asm {
       promotedJarNames: Set<String>,
       containers: Containers,
   ): Result {
+    job.compileError?.let { return compileErrorResult(job, it) }
+
     val classesToAnalyze = job.classesToAnalyze
     val mainDeps = deps.filter { classesToAnalyze.contains(it.owner.fullname) }
     val klassenInFocus = (mainDeps.map { it.owner }).toSet()

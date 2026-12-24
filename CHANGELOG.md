@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+* When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.
+
 ## [0.2.4] - 2025-09-21
 
 ### Added

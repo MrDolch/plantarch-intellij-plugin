@@ -9,6 +9,7 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.compiler.CompilerManager
+import com.intellij.openapi.compiler.CompilerMessageCategory
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
@@ -20,6 +21,9 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 
 object ExecPlantArch {
+
+  /** Upper limit of compiler errors shown in the error diagram. */
+  private const val MAX_REPORTED_ERRORS = 10
 
   object TaskLock {
     val isRunning = AtomicBoolean(false)
@@ -46,31 +50,42 @@ object ExecPlantArch {
         .run(
             object : Task.Backgroundable(project, "Running analysis", false) {
               override fun run(indicator: ProgressIndicator) {
+                fun finish(result: Result) {
+                  indicator.text = "Updating UI..."
+                  val plantuml =
+                      result.plantUml +
+                          "\n${OptionPanelState.Companion.MARKER_STARTCONFIG}\n${optionPanelState.toYaml()}\n${OptionPanelState.Companion.MARKER_ENDCONFIG}"
+                  writeDiagram(plantuml, optionPanelState.targetPumlFile)
+                  onResult(result)
+                }
                 try {
                   if (!skipCompile) {
                     indicator.text = "Compiling..."
-                    val success = compileSynchronously(project)
-                    if (!success) {
+                    val outcome = compileSynchronously(project)
+                    if (!outcome.success) {
                       NotificationGroupManager.getInstance()
                           .getNotificationGroup("PlantArch")
                           .createNotification(
                               "Build failed",
-                              "Project must be compiled before analysis.",
+                              "Project must be compiled before analysis. See the diagram.",
                               NotificationType.ERROR,
                           )
                           .notify(project)
+                      // Show the build errors in the diagram instead of rendering
+                      // an empty one from stale or missing classes.
+                      finish(
+                          Asm.renderDiagram(
+                              asmParameters.copy(compileError = outcome.errorMessages)
+                          )
+                      )
+                      return@run
                     }
                   }
 
                   indicator.text = "Analyzing classes..."
                   val resultPlantuml = Asm.renderDiagram(asmParameters)
 
-                  indicator.text = "Updating UI..."
-                  val plantuml =
-                      resultPlantuml.plantUml +
-                          "\n${OptionPanelState.Companion.MARKER_STARTCONFIG}\n${optionPanelState.toYaml()}\n${OptionPanelState.Companion.MARKER_ENDCONFIG}"
-                  writeDiagram(plantuml, optionPanelState.targetPumlFile)
-                  onResult(resultPlantuml)
+                  finish(resultPlantuml)
                 } finally {
                   TaskLock.isRunning.set(false) // Task wieder freigeben
                   // Falls ein weiterer Job inzwischen ansteht → sofort starten
@@ -99,11 +114,19 @@ object ExecPlantArch {
     }
   }
 
-  private fun compileSynchronously(project: Project): Boolean {
-    val future = CompletableFuture<Boolean>()
+  private class CompileOutcome(val success: Boolean, val errorMessages: List<String>)
+
+  private fun compileSynchronously(project: Project): CompileOutcome {
+    val future = CompletableFuture<CompileOutcome>()
     ApplicationManager.getApplication().invokeLater {
-      CompilerManager.getInstance(project).make { aborted, errors, _, _ ->
-        future.complete(!aborted && errors == 0)
+      CompilerManager.getInstance(project).make { aborted, errors, _, context ->
+        val messages =
+            context
+                ?.getMessages(CompilerMessageCategory.ERROR)
+                .orEmpty()
+                .mapNotNull { it.message?.takeIf { m -> m.isNotBlank() } }
+                .take(MAX_REPORTED_ERRORS)
+        future.complete(CompileOutcome(!aborted && errors == 0, messages))
       }
     }
     return future.get()

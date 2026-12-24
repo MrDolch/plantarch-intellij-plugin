@@ -36,6 +36,7 @@ class ToPlantUmlTest :
           title: String? = null,
           caption: String? = null,
           inline: String = "",
+          compileError: List<String>? = null,
       ) =
           Parameters(
               title = title,
@@ -52,6 +53,7 @@ class ToPlantUmlTest :
               targetPumlFile = "",
               plantumlInlineOptions = inline,
               dependencyTypes = types,
+              compileError = compileError,
           )
 
       fun render(
@@ -389,5 +391,48 @@ class ToPlantUmlTest :
 
         // annotation arrows get the "up" direction; with no member names the arrow is dotted
         r.plantUml shouldContain "com.example::A .[dotted]up.> com.example::NeedsAuth"
+      }
+
+      "compile error renders an error note between title and caption instead of classes" {
+        val a = k("com.example.A")
+        val job =
+            params(
+                analyze = setOf("com.example.A"),
+                title = "My Title",
+                caption = "My Caption",
+                compileError = listOf("cannot find symbol: class Foo"),
+            )
+
+        val r = render(job, ClassDeps(a, mutableSetOf()))
+
+        r.plantUml shouldContain "note as PLANTARCH_BUILD_ERROR"
+        r.plantUml shouldContain "<b>Build failed</b>"
+        r.plantUml shouldContain "cannot find symbol: class Foo"
+        r.plantUml shouldContain "title\nMy Title\nendtitle"
+        r.plantUml shouldContain "caption\nMy Caption\nendcaption"
+        // no classes or edges are emitted when the build failed
+        r.plantUml shouldNotContain "com.example::A"
+        r.classesInDiagram shouldBe emptySet()
+        r.deps shouldBe emptySet()
+      }
+
+      "compile error without messages still shows the failure note" {
+        val job = params(analyze = emptySet(), compileError = emptyList())
+
+        val r = render(job)
+
+        r.plantUml shouldContain "note as PLANTARCH_BUILD_ERROR"
+        r.plantUml shouldContain "<b>Build failed</b>"
+        r.plantUml shouldNotContain "----"
+      }
+
+      "renderDiagram short-circuits to the error diagram on compile failure" {
+        val job = params(analyze = setOf("com.example.A"), compileError = listOf("boom"))
+
+        val r = Asm.renderDiagram(job)
+
+        r.plantUml shouldContain "note as PLANTARCH_BUILD_ERROR"
+        r.plantUml shouldContain "boom"
+        r.classesInDiagram shouldBe emptySet()
       }
     })
