@@ -1,0 +1,64 @@
+@startuml
+class "ActionStartNewDiagram" as 104e1bd7bfb8b1f814c1ca3f5572cc10<<inFocus>><<class>> {
+    ---
+    <init>
+    actionPerformed
+}
+class "Configuration" as 374e3dcd9bc980c0f5325de52281735c<<class>>
+class "OptionPanelState" as 37807fb1a0eca7452ca0654673d11276<<class>><<Serializable>>
+class "PersistConfigurationService" as a420caafdf52f2222ca6254279c3b099<<class>><<Service>>
+104e1bd7bfb8b1f814c1ca3f5572cc10 .[dotted].> 374e3dcd9bc980c0f5325de52281735c
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 37807fb1a0eca7452ca0654673d11276
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> a420caafdf52f2222ca6254279c3b099
+37807fb1a0eca7452ca0654673d11276 ..> 374e3dcd9bc980c0f5325de52281735c
+a420caafdf52f2222ca6254279c3b099 ..> 374e3dcd9bc980c0f5325de52281735c
+title
+Details of ActionStartNewDiagram
+endtitle
+caption
+Dependencies of com.github.mrdolch.plantarchintellijplugin.app.ActionStartNewDiagram
+endcaption
+skinparam linetype polyline
+!pragma layout smetana
+<style>
+
+  .inFocus {
+    BackgroundColor red
+    BorderColor Teal
+  }
+  .annotation {
+  }
+  .class {
+    BackgroundColor blue
+    BorderColor Teal
+  }
+  .enum {
+    BackgroundColor AliceBlue
+    BorderColor SteelBlue
+  }
+  .record {
+    BackgroundColor Lavender
+    BorderColor Indigo
+  }
+  .interface {
+  }
+  .abstract {
+  }
+  .Serializable {
+    BackgroundColor LightCyan
+    BorderColor Teal
+  }
+  .JPanel {
+    BackgroundColor Salmon
+    BorderColor Teal
+  }
+</style>
+
+hide  <<inFocus>> stereotype
+hide  <<annotation>> stereotype
+hide  <<class>> stereotype
+hide  <<enum>> stereotype
+hide  <<record>> stereotype
+hide  <<interface>> stereotype
+hide  <<abstract>> stereotype
+@enduml

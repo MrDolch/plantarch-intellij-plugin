@@ -176,6 +176,9 @@ tasks {
   }
 }
 
+// Sample project opened by runIdeForUiTests and analyzed by the UI tests.
+val uiTestSampleProject = layout.projectDirectory.dir("src/uiTest/testData/plantarch-sample")
+
 intellijPlatformTesting {
   runIde {
     register("runIdeForUiTests") {
@@ -188,11 +191,55 @@ intellijPlatformTesting {
               "-Djb.consents.confirmation.enabled=false",
           )
         }
+        // Open the sample project directly on startup (RunIdeTask extends
+        // JavaExec, so program args are forwarded to the IDE main class).
+        args(uiTestSampleProject.asFile.absolutePath)
       }
 
       plugins { robotServerPlugin() }
     }
   }
+}
+
+// --- UI tests (remote robot) -------------------------------------------------
+// The uiTest source set drives the sandbox IDE started by runIdeForUiTests.
+// It is intentionally NOT wired into `check`/`build`: the tests need a running
+// IDE with the robot-server plugin. Start everything via
+// scripts/run-ui-tests.sh, or run `runIdeForUiTests` manually and then `uiTest`.
+val uiTestSourceSet = sourceSets.create("uiTest")
+
+tasks.register<Test>("uiTest") {
+  description =
+      "Runs the remote-robot UI tests against a running IDE (start it with runIdeForUiTests or scripts/run-ui-tests.sh)."
+  group = "verification"
+  testClassesDirs = uiTestSourceSet.output.classesDirs
+  classpath = uiTestSourceSet.runtimeClasspath
+  useJUnitPlatform()
+  jvmArgs(
+      // Gson must reflect into java.lang.Throwable (ExecuteResponse.exception)
+      // to build its type adapter; the Java 17+ module system blocks that
+      // without an explicit --add-opens ("Unable to create converter ...").
+      "--add-opens=java.base/java.lang=ALL-UNNAMED",
+      "--add-opens=java.base/java.util=ALL-UNNAMED",
+  )
+  systemProperty(
+      "robotUrl",
+      providers.gradleProperty("robotUrl").getOrElse("http://127.0.0.1:8082"))
+  systemProperty(
+      "uiTest.screenshotDir",
+      layout.buildDirectory.dir("ui-test-screenshots").get().asFile.absolutePath)
+}
+
+dependencies {
+  "uiTestImplementation"("com.intellij.remoterobot:remote-robot:0.11.23")
+  "uiTestImplementation"("com.intellij.remoterobot:remote-fixtures:0.11.23")
+  // RemoteRobot's constructor default parameter references OkHttpClient, which
+  // remote-robot declares as non-transitive.
+  "uiTestImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
+  // kotlin.stdlib.default.dependency=false, so declare it explicitly for uiTest.
+  "uiTestImplementation"("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
+  "uiTestImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
+  "uiTestRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.11.4")
 }
 
 sonarqube {
