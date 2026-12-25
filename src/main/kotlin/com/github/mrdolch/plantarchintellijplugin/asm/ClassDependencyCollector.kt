@@ -69,7 +69,12 @@ class ClassDependencyCollector(private val containers: Containers, private val e
       signature: String?,
       value: Any?,
   ): FieldVisitor {
-    if ((access and Opcodes.ACC_PUBLIC) != 0) owner.fields += name
+    // Auch nicht-öffentliche Members speichern (mit UML-Notation).
+    // Hinweis: ACC_BRIDGE (0x40) wird hier bewusst NICHT gefiltert – dieselbe
+    // Bitmaske bedeutet bei Feldern ACC_VOLATILE.
+    if ((access and Opcodes.ACC_SYNTHETIC) == 0) {
+      owner.fields += "${memberVisibility(access)}$name${memberAnnotations(access)}"
+    }
     addTypeEdge(owner, Type.getType(descriptor), DepKind.FIELD_TYPE, edgesOut)
     signature?.let { SignatureReader(it).acceptType(genericTypeCollector(owner, edgesOut)) }
     return object : FieldVisitor(Opcodes.ASM9) {}
@@ -91,11 +96,20 @@ class ClassDependencyCollector(private val containers: Containers, private val e
       }
     }
 
+    // Auch nicht-öffentliche Members speichern (mit Modifikator-Präfix);
+    // synthetische und Bridge-Methoden aussortieren.
+    val isGenerated = (access and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_BRIDGE)) != 0
     if (
-        (access and Opcodes.ACC_PUBLIC) != 0 &&
-            !isIgnoredDeclaredMethod(owner.fullname.replace('.', '/'), name, descriptor)
+        !isGenerated && !isIgnoredDeclaredMethod(owner.fullname.replace('.', '/'), name, descriptor)
     ) {
-      owner.methods += name
+      // <clinit> ist kein Member; Konstruktoren heißen im Diagramm wie die Klasse
+      val displayName =
+          when (name) {
+            "<clinit>" -> null
+            "<init>" -> owner.simplename
+            else -> name
+          }
+      displayName?.let { owner.methods += "${memberVisibility(access)}$it${memberAnnotations(access)}" }
     }
     addMethodDescEdges(owner, descriptor, edgesOut)
     signature?.let { SignatureReader(it).accept(genericTypeCollector(owner, edgesOut)) }
@@ -222,6 +236,32 @@ class ClassDependencyCollector(private val containers: Containers, private val e
         (access and Opcodes.ACC_RECORD) != 0 -> Klassenart.RECORD
         (access and Opcodes.ACC_ABSTRACT) != 0 -> Klassenart.ABSTRACT_CLASS
         else -> Klassenart.CLASS
+      }
+
+  /**
+   * UML-Sichtbarkeitsmarker: + public, - private, # protected, ~ package-private.
+   * Hinweis: PlantUML konsumiert die Marker in der Source, rendert sie in der
+   * Grafik aber nicht (verifiziert gegen PlantUML 1.2025.4) – sie machen den
+   * .puml-Quelltext UML-konform.
+   */
+  private fun memberVisibility(access: Int): String =
+      when {
+        (access and Opcodes.ACC_PUBLIC) != 0 -> "+ "
+        (access and Opcodes.ACC_PRIVATE) != 0 -> "- "
+        (access and Opcodes.ACC_PROTECTED) != 0 -> "# "
+        else -> "~ "
+      }
+
+  /**
+   * UML-Annotationen, die PlantUML visuell umsetzt: {static} unterstrichen,
+   * {abstract} kursiv. Modifikatoren ohne UML-Notation (final, transient,
+   * volatile, synchronized, native, strictfp) werden bewusst weggelassen –
+   * {final} würde z. B. als Klartext gerendert.
+   */
+  private fun memberAnnotations(access: Int): String =
+      buildString {
+        if ((access and Opcodes.ACC_STATIC) != 0) append(" {static}")
+        if ((access and Opcodes.ACC_ABSTRACT) != 0) append(" {abstract}")
       }
 
   private fun addTypeEdge(

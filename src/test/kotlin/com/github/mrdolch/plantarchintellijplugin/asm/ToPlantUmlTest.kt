@@ -255,6 +255,29 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "class com.example::B<<class>> {\n    Counter\n    ---\n    run\n}"
       }
 
+      "non-focus member display gains the UML notation stored on the target class" {
+        val a = k("com.example.A")
+        val b = k("com.example.B")
+        b.fields += "+ COUNTER {static}"
+        b.methods += "+ run {abstract}"
+        val job = params(analyze = setOf("com.example.A"), useBy = UseByMethodNames.DEFINITION)
+
+        val r =
+            render(
+                job,
+                ClassDeps(
+                    a,
+                    mutableSetOf(
+                        Edge(a, b, DepKind.FIELD_ACCESS, "COUNTER"),
+                        Edge(a, b, DepKind.METHOD_CALL, "run"),
+                    ),
+                ),
+            )
+
+        r.plantUml shouldContain
+            "class com.example::B<<class>> {\n    + COUNTER {static}\n    ---\n    + run {abstract}\n}"
+      }
+
       "ARROW labels dependency arrows with sorted member names" {
         val a = k("com.example.A")
         val b = k("com.example.B")

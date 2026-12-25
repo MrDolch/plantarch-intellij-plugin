@@ -314,14 +314,22 @@ object Asm {
                     .filter { it.to == klasse }
                     .map { it.name }
                     .distinct()
+            // UML-Notation aus der Member-Liste der Zielklasse ergänzen; gematcht
+            // wird über das Name-Token, da Annotationen wie {static} hinten hängen
+            val pool = klasse.fields + klasse.methods
+            val displayOf = { name: String ->
+              pool.firstOrNull { it.split(' ').contains(name) } ?: name
+            }
             val fields =
                 members
                     .filter { it.isNotEmpty() && it.subSequence(0, 1).matches("[A-Z]".toRegex()) }
+                    .map(displayOf)
                     .sorted()
                     .joinToString("") { "    $it\n" }
             val methods =
                 members
                     .filter { it.isEmpty() || !it.subSequence(0, 1).matches("[A-Z]".toRegex()) }
+                    .map(displayOf)
                     .sorted()
                     .joinToString("") { "    $it\n" }
             val body =

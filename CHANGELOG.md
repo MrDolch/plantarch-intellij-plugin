@@ -7,6 +7,7 @@
 ### Added
 
 * When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.
+* Class member lists now use UML notation: visibility markers (`+` public, `-` private, `#` protected, `~` package), `{static}` (rendered underlined) and `{abstract}` (rendered italic); non-public members are included; constructors are displayed as the class name instead of `<init>`.
 
 ## [0.2.4] - 2025-09-21
 
