@@ -48,6 +48,9 @@ class PngViewerPanel(
     puml: String,
     val project: Project,
     val optionPanel: OptionPanel,
+    private val history: StateHistory,
+    val onUndo: () -> Unit,
+    val onRedo: () -> Unit,
     val onChange: () -> Unit,
 ) : JPanel(), Serializable {
   private lateinit var image: BufferedImage
@@ -80,17 +83,22 @@ class PngViewerPanel(
                 .forEach { (simplename, _) ->
                   if (simplename.endsWith(".jar")) {
                     if (optionPanelState.librariesDiscovered.contains(simplename))
-                        if (optionPanelState.librariesToHide.add(simplename)) onChange()
+                        if (history.mutate { optionPanelState.librariesToHide.add(simplename) })
+                            onChange()
                   } else {
-                    optionPanelState.classesInDiagram
-                        .filter { it.substringAfterLast(".", it) == simplename }
-                        .forEach { classname ->
-                          if (
-                              optionPanelState.classesToAnalyze.remove(classname) ||
-                                  optionPanelState.classesToAnalyze.add(classname)
-                          )
-                              onChange()
+                    val matching =
+                        optionPanelState.classesInDiagram.filter {
+                          it.substringAfterLast(".", it) == simplename
                         }
+                    if (
+                        history.mutate {
+                          matching.forEach { classname ->
+                            optionPanelState.classesToAnalyze.remove(classname) ||
+                                optionPanelState.classesToAnalyze.add(classname)
+                          }
+                        }
+                    )
+                        onChange()
                   }
                 }
           }
@@ -201,6 +209,19 @@ class PngViewerPanel(
   private fun buildGeneralPopup(): JPopupMenu =
       JPopupMenu().apply {
         add(
+            JMenuItem("Undo").apply {
+              isEnabled = history.canUndo
+              addActionListener { onUndo() }
+            }
+        )
+        add(
+            JMenuItem("Redo").apply {
+              isEnabled = history.canRedo
+              addActionListener { onRedo() }
+            }
+        )
+        addSeparator()
+        add(
             JMenuItem("Copy PNG Image").apply {
               addActionListener {
                 CopyPasteManager.getInstance().setContents(ImageTransferable(image))
@@ -232,8 +253,7 @@ class PngViewerPanel(
                     JRadioButtonMenuItem(value.name).apply {
                       isSelected = (value == optionPanelState.showPackages)
                       addActionListener {
-                        optionPanelState.showPackages = value
-                        onChange()
+                        if (history.mutate { optionPanelState.showPackages = value }) onChange()
                       }
                     }
                 group.add(item)
@@ -249,8 +269,8 @@ class PngViewerPanel(
                     JRadioButtonMenuItem(value.name).apply {
                       isSelected = (value == optionPanelState.showUseByMethodNames)
                       addActionListener {
-                        optionPanelState.showUseByMethodNames = value
-                        onChange()
+                        if (history.mutate { optionPanelState.showUseByMethodNames = value })
+                            onChange()
                       }
                     }
                 group.add(item)
@@ -283,7 +303,10 @@ class PngViewerPanel(
                     add(
                         JMenuItem(className).apply {
                           addActionListener {
-                            if (optionPanelState.classesToHide.remove(className)) onChange()
+                            if (
+                                history.mutate { optionPanelState.classesToHide.remove(className) }
+                            )
+                                onChange()
                           }
                         }
                     )
@@ -297,7 +320,10 @@ class PngViewerPanel(
                     add(
                         JMenuItem(libName).apply {
                           addActionListener {
-                            if (optionPanelState.librariesToHide.remove(libName)) onChange()
+                            if (
+                                history.mutate { optionPanelState.librariesToHide.remove(libName) }
+                            )
+                                onChange()
                           }
                         }
                     )
@@ -308,8 +334,7 @@ class PngViewerPanel(
             add(
                 JMenuItem("Show Libraries").apply {
                   addActionListener {
-                    optionPanelState.showLibraries = true
-                    onChange()
+                    if (history.mutate { optionPanelState.showLibraries = true }) onChange()
                   }
                 }
             )
@@ -318,7 +343,8 @@ class PngViewerPanel(
             JMenuItem("Add Class from Project").apply {
               addActionListener {
                 ProjectClassChooser.openProjectClassDialog(project)?.let { classname ->
-                  if (optionPanelState.classesToAnalyze.add(classname)) onChange()
+                  if (history.mutate { optionPanelState.classesToAnalyze.add(classname) })
+                      onChange()
                 }
               }
             }
@@ -338,8 +364,7 @@ class PngViewerPanel(
               JCheckBoxMenuItem(label, prop.get(target)).apply {
                 addItemListener { e ->
                   val selected = (e.stateChange == ItemEvent.SELECTED)
-                  prop.set(target, selected)
-                  onChange()
+                  if (history.mutate { prop.set(target, selected) }) onChange()
                 }
               }
           add(item)
@@ -404,10 +429,14 @@ class PngViewerPanel(
         add(
             JMenuItem("Focus Class").apply {
               addActionListener {
-                optionPanelState.classesToAnalyze.clear()
-                optionPanelState.classesToAnalyze.add(className)
-                optionPanelState.classesToHide.remove(className)
-                onChange()
+                if (
+                    history.mutate {
+                      optionPanelState.classesToAnalyze.clear()
+                      optionPanelState.classesToAnalyze.add(className)
+                      optionPanelState.classesToHide.remove(className)
+                    }
+                )
+                    onChange()
               }
             }
         )
@@ -420,7 +449,9 @@ class PngViewerPanel(
         addSeparator()
         add(
             JMenuItem("Make to Marker").apply {
-              addActionListener { if (optionPanelState.markerClasses.add(className)) onChange() }
+              addActionListener {
+                if (history.mutate { optionPanelState.markerClasses.add(className) }) onChange()
+              }
             }
         )
         add(
@@ -432,9 +463,13 @@ class PngViewerPanel(
                         .filter { !optionPanelState.classesToHide.contains(it) }
                 // TODO: Chooser einbauen
                 if (toHide.isNotEmpty()) {
-                  optionPanelState.classesToAnalyze.removeAll(toHide)
-                  optionPanelState.classesToHide.addAll(toHide)
-                  onChange()
+                  if (
+                      history.mutate {
+                        optionPanelState.classesToAnalyze.removeAll(toHide)
+                        optionPanelState.classesToHide.addAll(toHide)
+                      }
+                  )
+                      onChange()
                 }
               }
             }
@@ -446,7 +481,8 @@ class PngViewerPanel(
         add(
             JMenuItem("Hide Library").apply {
               addActionListener {
-                if (optionPanelState.librariesToHide.add(libraryName)) onChange()
+                if (history.mutate { optionPanelState.librariesToHide.add(libraryName) })
+                    onChange()
               }
             }
         )

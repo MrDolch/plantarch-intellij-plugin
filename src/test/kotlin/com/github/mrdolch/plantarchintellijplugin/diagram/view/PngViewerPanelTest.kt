@@ -64,11 +64,15 @@ skinparam linetype polyline
 !pragma layout smetana
 
 @enduml"""
+      val history = StateHistory(optionPanelState)
       val testee =
           PngViewerPanel(
               puml,
               MockProject(null) {},
-              OptionPanel(optionPanelState) {},
+              OptionPanel(optionPanelState, history) {},
+              history,
+              {},
+              {},
           ) {}
 
       "should build panel based on puml" {

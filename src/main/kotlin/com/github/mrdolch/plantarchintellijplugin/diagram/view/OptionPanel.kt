@@ -9,7 +9,11 @@ import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import javax.swing.*
 
-class OptionPanel(val optionPanelState: OptionPanelState, val onChange: () -> Unit) : JPanel() {
+class OptionPanel(
+    val optionPanelState: OptionPanelState,
+    private val history: StateHistory,
+    val onChange: () -> Unit,
+) : JPanel() {
 
   val titleField =
       JTextField(optionPanelState.title).apply {
@@ -19,8 +23,12 @@ class OptionPanel(val optionPanelState: OptionPanelState, val onChange: () -> Un
   val stylesArea = textAreaWithState(optionPanelState.plamtumlInlineOptions, 15) { onChange() }
   val markerClassesArea =
       textAreaWithState(optionPanelState.markerClasses.joinToString("\n")) { newText ->
-        optionPanelState.markerClasses = newText.split("\n").toMutableSet()
-        onChange()
+        if (
+            history.mutate {
+              optionPanelState.markerClasses = newText.split("\n").toMutableSet()
+            }
+        )
+            onChange()
       }
 
   init {

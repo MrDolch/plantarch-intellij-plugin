@@ -8,6 +8,7 @@
 
 * When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.
 * Class member lists now use UML notation: visibility markers (`+` public, `-` private, `#` protected, `~` package), `{static}` (rendered underlined) and `{abstract}` (rendered italic); non-public members are included; constructors are displayed as the class name instead of `<init>`.
+* Undo/Redo for diagram interactions: the diagram editor keeps a state history (last 50 steps) — the previous or next state can be restored via the toolbar buttons or the diagram's right-click menu.
 
 ### Fixed
 
