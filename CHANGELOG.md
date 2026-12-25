@@ -9,6 +9,10 @@
 * When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.
 * Class member lists now use UML notation: visibility markers (`+` public, `-` private, `#` protected, `~` package), `{static}` (rendered underlined) and `{abstract}` (rendered italic); non-public members are included; constructors are displayed as the class name instead of `<init>`.
 
+### Fixed
+
+* Method calls hidden in lambdas or method references are now recognized under their real name (e.g. `ping`) instead of the SAM method name (`accept`): InvokeDynamic handle edges are named after the handle itself, and noise edges to bootstrap methods (`LambdaMetafactory`) are no longer emitted.
+
 ## [0.2.4] - 2025-09-21
 
 ### Added

@@ -149,11 +149,13 @@ class ClassDependencyCollector(private val containers: Containers, private val e
           vararg bsmArgs: Any,
       ) {
         addMethodDescEdges(owner, desc, edgesOut)
-        edgesOut += Edge(owner, toKlasse(bsm.owner), DepKind.METHOD_CALL, name)
         bsmArgs.forEach {
           when (it) {
             is Type -> addTypeEdge(owner, it, DepKind.INSN_TYPE, edgesOut)
-            is Handle -> edgesOut += Edge(owner, toKlasse(it.owner), DepKind.METHOD_CALL, name)
+            is Handle ->
+                if (it.name != name) {
+                  edgesOut += Edge(owner, toKlasse(it.owner), DepKind.METHOD_CALL, it.name)
+                }
           }
         }
       }
