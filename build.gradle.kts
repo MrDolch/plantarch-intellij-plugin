@@ -248,7 +248,7 @@ dependencies {
   "uiTestImplementation"("com.intellij.remoterobot:remote-fixtures:0.11.23")
   // RemoteRobot's constructor default parameter references OkHttpClient, which
   // remote-robot declares as non-transitive.
-  "uiTestImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
+  "uiTestImplementation"("com.squareup.okhttp3:okhttp:4.12.1")
   // kotlin.stdlib.default.dependency=false, so declare it explicitly for uiTest.
   "uiTestImplementation"("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
   "uiTestImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
