@@ -2,6 +2,7 @@ package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
+import com.github.mrdolch.plantarchintellijplugin.asm.toMd5
 import com.intellij.mock.MockProject
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -88,24 +89,42 @@ skinparam linetype polyline
       }
 
       "should toggle exactly the clicked class when simple names are ambiguous" {
-        // FLAT zweigt an :: ab, NESTED an . — sonst bliebe das Label der Vollname
-        // und es gäbe gar keine Mehrdeutigkeit zu testen.
+        // Aktueller Generator-Output in allen drei Modi: "<Kurzname>" as <md5> —
+        // FLAT/NESTED zusätzlich in manuellen Paket-Clustern. Beide Foo-Boxen haben
+        // dasselbe Label, aber eindeutige Entity-IDs; der Klick muss immer genau
+        // eine Klasse toggeln.
+        val md5A = "com.a.Foo".toMd5()
+        val md5B = "com.b.Foo".toMd5()
         val pumls =
-            mapOf(
-                ShowPackages.FLAT to
-                    """@startuml
-set namespaceSeparator ::
-class com.a::Foo
-interface com.b::Foo
+            listOf(
+                // NONE: ohne Paket-Cluster
+                """@startuml
+class "Foo" as $md5A
+interface "Foo" as $md5B
 @enduml""",
-                ShowPackages.NESTED to
-                    """@startuml
-class com.a.Foo
-interface com.b.Foo
+                // FLAT: Cluster mit vollem Paketpfad
+                """@startuml
+set namespaceSeparator ::
+package "com.a" {
+class "Foo" as $md5A
+}
+package "com.b" {
+interface "Foo" as $md5B
+}
+@enduml""",
+                // NESTED: Cluster mit vollem Paketnamen
+                """@startuml
+!pragma useIntermediatePackages false
+package "com.a" {
+class "Foo" as $md5A
+}
+package "com.b" {
+interface "Foo" as $md5B
+}
 @enduml""",
             )
 
-        pumls.forEach { (mode, puml) ->
+        pumls.forEach { puml ->
           val state =
               OptionPanelState(
                   projectName = "Test",
@@ -115,7 +134,7 @@ interface com.b.Foo
                   classesInDiagram = mutableSetOf("com.a.Foo", "com.b.Foo"),
                   classesToHide = mutableSetOf(),
                   targetPumlFile = "n/a",
-                  showPackages = mode,
+                  showPackages = ShowPackages.FLAT,
                   librariesToHide = mutableSetOf(),
                   librariesDiscovered = mutableSetOf(),
                   title = "",

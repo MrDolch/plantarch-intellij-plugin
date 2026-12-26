@@ -127,10 +127,12 @@ private val DECLARED_NAME =
     Regex("^(abstract\\s+class|class|interface|enum|annotation|record|object)\\s+([^\\s<{]+)")
 
 /**
- * Findet den vollen Klassennamen zu einer SVG-Entity: bei `ShowPackages.NONE` über den
- * md5-Alias in `data-entity`, bei FLAT/NESTED (wo `data-entity` nur der Kurzname ist)
- * über [puml] und [SvgClassBox.sourceLine] (Deklarationszeile, 0-basiert). Null, wenn
- * nichts passt — dann soll auf [SvgClassBox.text] zurückgefallen werden.
+ * Findet den vollen Klassennamen zu einer SVG-Entity. Deklarieren alle ShowPackages-Modi
+ * die Klassen als `"Kurzname" as <md5>`, ist `data-entity` im SVG immer der md5-Alias —
+ * die Auflösung läuft daher in allen Modi über den Alias. Der Abgleich der
+ * Deklarationszeile ([puml], [SvgClassBox.sourceLine]) ist nur noch Fallback für alten
+ * Dateien, die ohne Aliase erzeugt wurden. Null, wenn nichts passt — dann soll auf
+ * [SvgClassBox.text] zurückgefallen werden.
  */
 fun resolveSvgClassBox(
     box: SvgClassBox,
@@ -143,7 +145,7 @@ fun resolveSvgClassBox(
   if (puml != null && box.sourceLine != null) {
     val line = puml.lineSequence().elementAtOrNull(box.sourceLine)
     val declared = DECLARED_NAME.find(line.orEmpty())?.groupValues?.get(2)
-    val fullname = declared?.replace("::", ".")
+    val fullname = declared?.trim('"')?.replace("::", ".")
     if (fullname != null && classesInDiagram.contains(fullname)) return fullname
   }
   return null

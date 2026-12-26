@@ -22,6 +22,8 @@ class ToPlantUmlTest :
       fun k(fullname: String, container: Container = mainContainer, art: Klassenart = Klassenart.CLASS) =
           Klasse(container, fullname, art)
 
+      fun id(fullname: String) = fullname.toMd5()
+
       val allKinds = DepKind.entries.toSet()
 
       fun params(
@@ -85,9 +87,10 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "@startuml"
         r.plantUml shouldContain "@enduml"
         r.plantUml shouldContain "set namespaceSeparator ::"
-        r.plantUml shouldContain "class com.example::A<<inFocus>><<class>>"
-        r.plantUml shouldContain "class com.example::B<<class>>"
-        r.plantUml shouldContain "com.example::A -up-|> com.example::B"
+        r.plantUml shouldContain "package \"com.example\" {"
+        r.plantUml shouldContain "class \"A\" as ${id("com.example.A")}<<inFocus>><<class>>"
+        r.plantUml shouldContain "class \"B\" as ${id("com.example.B")}<<class>>"
+        r.plantUml shouldContain "${id("com.example.A")} -up-|> ${id("com.example.B")}"
         r.classesInDiagram shouldBe setOf("com.example.A", "com.example.B")
       }
 
@@ -98,7 +101,7 @@ class ToPlantUmlTest :
 
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.EXTENDS, ""))))
 
-        r.plantUml shouldContain "com.example::A .up.|> com.example::B"
+        r.plantUml shouldContain "${id("com.example.A")} .up.|> ${id("com.example.B")}"
       }
 
       "filters edges whose kind is not in dependencyTypes" {
@@ -109,7 +112,7 @@ class ToPlantUmlTest :
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.METHOD_CALL, "run"))))
 
         r.classesInDiagram shouldBe setOf("com.example.A")
-        r.plantUml shouldNotContain "com.example::B"
+        r.plantUml shouldNotContain id("com.example.B")
       }
 
       "drops self edges" {
@@ -131,7 +134,7 @@ class ToPlantUmlTest :
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.IMPLEMENTS, ""))))
 
         r.classesInDiagram shouldBe setOf("com.example.A")
-        r.plantUml shouldNotContain "com.example::B"
+        r.plantUml shouldNotContain id("com.example.B")
       }
 
       "excludes marker classes from the diagram and annotates them as stereotypes" {
@@ -146,9 +149,9 @@ class ToPlantUmlTest :
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, marker, DepKind.IMPLEMENTS, ""))))
 
         r.classesInDiagram shouldBe setOf("com.example.A")
-        r.plantUml shouldContain "class com.example::A<<inFocus>><<Marker>><<class>>"
+        r.plantUml shouldContain "class \"A\" as ${id("com.example.A")}<<inFocus>><<Marker>><<class>>"
         // no arrow is emitted towards a marker class, only the stereotype
-        r.plantUml shouldNotContain "-up-|> com.example::Marker"
+        r.plantUml shouldNotContain id("com.example.Marker")
       }
 
       "marker patterns match by prefix and suffix without wildcards" {
@@ -178,11 +181,14 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "class \"A\" as $idA<<inFocus>><<class>>"
         r.plantUml shouldContain "$idA -up-|> $idB"
         r.plantUml shouldNotContain "set namespaceSeparator ::"
+        r.plantUml shouldNotContain "package \""
       }
 
-      "ShowPackages.NESTED uses fullnames without namespace separator" {
+      "ShowPackages.NESTED uses full package names with md5 ids" {
         val a = k("com.example.A")
         val b = k("com.example.B")
+        val idA = id("com.example.A")
+        val idB = id("com.example.B")
         val job =
             params(
                 analyze = setOf("com.example.A"),
@@ -192,8 +198,10 @@ class ToPlantUmlTest :
 
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.IMPLEMENTS, ""))))
 
-        r.plantUml shouldContain "class com.example.A<<inFocus>><<class>>"
-        r.plantUml shouldContain "com.example.A -up-|> com.example.B"
+        r.plantUml shouldContain "!pragma useIntermediatePackages false"
+        r.plantUml shouldContain "package \"com.example\" {"
+        r.plantUml shouldContain "class \"A\" as $idA<<inFocus>><<class>>"
+        r.plantUml shouldContain "$idA -up-|> $idB"
         r.plantUml shouldNotContain "set namespaceSeparator ::"
       }
 
@@ -252,7 +260,7 @@ class ToPlantUmlTest :
                 ),
             )
 
-        r.plantUml shouldContain "class com.example::B<<class>> {\n    Counter\n    ---\n    run\n}"
+        r.plantUml shouldContain "class \"B\" as ${id("com.example.B")}<<class>> {\n    Counter\n    ---\n    run\n}"
       }
 
       "non-focus member display gains the UML notation stored on the target class" {
@@ -275,7 +283,7 @@ class ToPlantUmlTest :
             )
 
         r.plantUml shouldContain
-            "class com.example::B<<class>> {\n    + COUNTER {static}\n    ---\n    + run {abstract}\n}"
+            "class \"B\" as ${id("com.example.B")}<<class>> {\n    + COUNTER {static}\n    ---\n    + run {abstract}\n}"
       }
 
       "ARROW labels dependency arrows with sorted member names" {
@@ -295,7 +303,7 @@ class ToPlantUmlTest :
                 ),
             )
 
-        r.plantUml shouldContain "com.example::A ..> com.example::B : count\\nrun"
+        r.plantUml shouldContain "${id("com.example.A")} ..> ${id("com.example.B")} : count\\nrun"
       }
 
       "arrows stay unlabelled unless ARROW is requested" {
@@ -315,7 +323,7 @@ class ToPlantUmlTest :
                 ),
             )
 
-        r.plantUml shouldContain "com.example::A ..> com.example::B"
+        r.plantUml shouldContain "${id("com.example.A")} ..> ${id("com.example.B")}"
         r.plantUml shouldNotContain " : "
       }
 
@@ -362,7 +370,7 @@ class ToPlantUmlTest :
                 containers = containers,
             )
         withPromotion.classesInDiagram shouldBe setOf("com.example.A", "com.example.ext.X")
-        withPromotion.plantUml shouldContain "com.example::A -up-|> com.example.ext::X"
+        withPromotion.plantUml shouldContain "${id("com.example.A")} -up-|> ${id("com.example.ext.X")}"
       }
 
       "showLibraries emits jar objects with used classes and dashed arrows" {
@@ -381,7 +389,7 @@ class ToPlantUmlTest :
 
         r.plantUml shouldContain "object \"lib.jar\" as ${jarContainer.id} {"
         r.plantUml shouldContain "com.example.ext.X"
-        r.plantUml shouldContain "com.example::A ..> ${jarContainer.id}"
+        r.plantUml shouldContain "${id("com.example.A")} ..> ${jarContainer.id}"
         r.libraryPaths shouldBe setOf("lib.jar")
         r.containersInDiagram shouldBe setOf("lib.jar")
       }
@@ -413,7 +421,7 @@ class ToPlantUmlTest :
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, annotation, DepKind.ANNOTATION, ""))))
 
         // annotation arrows get the "up" direction; with no member names the arrow is dotted
-        r.plantUml shouldContain "com.example::A .[dotted]up.> com.example::NeedsAuth"
+        r.plantUml shouldContain "${id("com.example.A")} .[dotted]up.> ${id("com.example.NeedsAuth")}"
       }
 
       "compile error renders an error note between title and caption instead of classes" {
@@ -434,7 +442,7 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "title\nMy Title\nendtitle"
         r.plantUml shouldContain "caption\nMy Caption\nendcaption"
         // no classes or edges are emitted when the build failed
-        r.plantUml shouldNotContain "com.example::A"
+        r.plantUml shouldNotContain id("com.example.A")
         r.classesInDiagram shouldBe emptySet()
         r.deps shouldBe emptySet()
       }

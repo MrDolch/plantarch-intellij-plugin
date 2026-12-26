@@ -56,7 +56,7 @@ class SvgClassBoxTest :
         fooBoxes.map { resolveSvgClassBox(it, classes) }.toSet() shouldBe classes.toSet()
       }
 
-      "should resolve FLAT and NESTED classes via their declaration line" {
+      "should resolve legacy FLAT and NESTED declarations via their declaration line" {
         val classes = listOf("com.a.Foo", "com.b.Foo")
 
         fun renderBoxes(puml: String): List<SvgClassBox> {
@@ -93,21 +93,28 @@ class SvgClassBoxTest :
         nestedFoo.map { resolveSvgClassBox(it, classes, nested) }.toSet() shouldBe classes.toSet()
       }
 
-      "should resolve NESTED declarations shaped like the generator output" {
-        // Wie von Asm.renderDiagram erzeugt: !pragma useIntermediatePackages false,
-        // Stereotype an der Deklaration und Member-Body bei der fokussierten Klasse.
+      "should resolve the current generator output via md5 aliases in package clusters" {
+        // Wie von Asm.renderDiagram erzeugt: manuelles Paket-Cluster (voller
+        // Paketpfad) und "<Kurzname>" as <md5> — data-entity ist
+        // damit in allen Modi eindeutig, auch bei gleichem Kurzname.
         val classes = listOf("com.a.Foo", "com.b.Foo")
+        val md5A = "com.a.Foo".toMd5()
+        val md5B = "com.b.Foo".toMd5()
         val puml =
             """
             @startuml
-            !pragma useIntermediatePackages false
-            class com.a.Foo<<inFocus>><<class>> {
+            set namespaceSeparator ::
+            package "com.a" {
+            class "Foo" as $md5A<<inFocus>><<class>> {
                 - bar
                 ---
                 + bar
             }
-            class com.b.Foo<<class>>
-            com.a.Foo ..> com.b.Foo
+            }
+            package "com.b" {
+            class "Foo" as $md5B<<class>>
+            }
+            $md5A ..> $md5B
             @enduml
             """
                 .trimIndent()
@@ -116,6 +123,7 @@ class SvgClassBoxTest :
         val boxes =
             collectSvgClassBoxes(out.toString(Charsets.UTF_8)).filter { it.text == "Foo" }
         boxes.size shouldBe 2
+        boxes.map { it.dataEntity }.toSet() shouldBe setOf(md5A, md5B)
         boxes.map { resolveSvgClassBox(it, classes, puml) }.toSet() shouldBe classes.toSet()
       }
     })

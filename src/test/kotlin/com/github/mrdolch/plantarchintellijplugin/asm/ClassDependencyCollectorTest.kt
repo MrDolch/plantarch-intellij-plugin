@@ -78,8 +78,9 @@ class ClassDependencyCollectorTest :
 
         val result = Asm.toPlantUml(scan(containers), job, emptySet(), containers)
 
-        val pkg = CallSource::class.java.canonicalName.substringBeforeLast('.')
-        result.plantUml shouldContain "$pkg::CallSource ..> $pkg::CallTarget : ping"
+        val sourceId = CallSource::class.java.canonicalName.toMd5()
+        val targetId = CallTarget::class.java.canonicalName.toMd5()
+        result.plantUml shouldContain "$sourceId ..> $targetId : ping"
       }
 
       "recognizes a javac-style method reference as a call to the referenced method" {

@@ -9,11 +9,12 @@
 * When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.
 * Class member lists now use UML notation: visibility markers (`+` public, `-` private, `#` protected, `~` package), `{static}` (rendered underlined) and `{abstract}` (rendered italic); non-public members are included; constructors are displayed as the class name instead of `<init>`.
 * Undo/Redo for diagram interactions: the diagram editor keeps a state history (last 50 steps) — the previous or next state can be restored via the toolbar buttons or the diagram's right-click menu.
+* Classes are now emitted with stable md5 entity IDs in every display mode (`"SimpleName" as <md5>`), as `ShowPackages.NONE` already did — FLAT and NESTED additionally group them into manual package clusters named after the full package path (FLAT uses `set namespaceSeparator ::`, NESTED uses `!pragma useIntermediatePackages false`). This makes `data-entity` unique in all modes and unifies click handling.
 
 ### Fixed
 
 * Method calls hidden in lambdas or method references are now recognized under their real name (e.g. `ping`) instead of the SAM method name (`accept`): InvokeDynamic handle edges are named after the handle itself, and noise edges to bootstrap methods (`LambdaMetafactory`) are no longer emitted.
-* Clicking a class (or using its context menu) now selects exactly that class even when several classes share the same simple name (e.g. a class and an interface in different packages) — in `ShowPackages.NONE` via the unique md5 entity ID, in FLAT/NESTED via the class's declaration line in the diagram source. Previously all classes with the same simple name were toggled, and *Focus Class* never matched (it received the simple name while analysis matches full names).
+* Clicking a class (or using its context menu) now selects exactly that class even when several classes share the same simple name (e.g. a class and an interface in different packages) — in all display modes via the unique md5 entity ID (the declaration line in the diagram source remains as a fallback for diagrams generated before this change). Previously all classes with the same simple name were toggled, and *Focus Class* never matched (it received the simple name while analysis matches full names).
 
 ## [0.2.4] - 2025-09-21
 
