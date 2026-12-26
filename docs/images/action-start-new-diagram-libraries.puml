@@ -1,0 +1,78 @@
+@startuml
+class "ActionStartNewDiagram" as 104e1bd7bfb8b1f814c1ca3f5572cc10<<inFocus>><<class>> {
+    ---
+    + ActionStartNewDiagram
+    + actionPerformed
+}
+class "ActionStartNewDiagramKt" as 52fba35620e3f57653c32a40227475eb<<class>>
+class "ProjectClassChooser" as b54e8d1b0e1b6a7d7d8f4230f84cf204<<class>>
+class "Configuration" as 374e3dcd9bc980c0f5325de52281735c<<class>>
+record "OptionPanelState" as 37807fb1a0eca7452ca0654673d11276<<Serializable>><<record>>
+52fba35620e3f57653c32a40227475eb .[dotted].> 374e3dcd9bc980c0f5325de52281735c
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 52fba35620e3f57653c32a40227475eb : access$getConfiguration\naccess$tryGetClassName\naccess$writeDiagramAndOpenEditor
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> b54e8d1b0e1b6a7d7d8f4230f84cf204 : INSTANCE\nopenProjectClassDialog
+104e1bd7bfb8b1f814c1ca3f5572cc10 .[dotted].> 374e3dcd9bc980c0f5325de52281735c
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 37807fb1a0eca7452ca0654673d11276 : Companion\ncreateDefaultOptionPanelState\ngetTargetPumlFile\ntoYaml
+37807fb1a0eca7452ca0654673d11276 ..> 374e3dcd9bc980c0f5325de52281735c : getMarkerClasses\ngetPlantumlOptions\ngetShowMethodNames\ngetShowPackages
+object "app-client.jar" as eee048e1769cd4d0f4e8ab05c8274ee5 {
+com.intellij.notification.Notification
+com.intellij.notification.NotificationGroup
+com.intellij.notification.NotificationGroupManager
+com.intellij.notification.NotificationType
+com.intellij.openapi.actionSystem.AnAction
+com.intellij.openapi.actionSystem.AnActionEvent
+}
+object "kotlin-stdlib-2.0.20.jar" as 15e63d908f7444c0e3f9dc9003012d31 {
+kotlin.Metadata
+kotlin.jvm.internal.Intrinsics
+}
+object "util-8.jar" as 24f5cf47a74abd51590182f0b1e916c3 {
+com.intellij.openapi.project.Project
+}
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> eee048e1769cd4d0f4e8ab05c8274ee5
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 15e63d908f7444c0e3f9dc9003012d31
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 24f5cf47a74abd51590182f0b1e916c3
+title
+Details of ActionStartNewDiagram
+endtitle
+caption
+Dependencies of
+com.github.mrdolch.plantarchintellijplugin.app.ActionStartNewDiagram
+endcaption
+skinparam linetype polyline
+!pragma layout smetana
+<style>
+  .inFocus {
+    BackgroundColor LightYellow
+    BorderColor GoldenRod
+  }
+  .annotation {
+  }
+  .class {
+  }
+  .enum {
+    BackgroundColor AliceBlue
+    BorderColor SteelBlue
+  }
+  .record {
+    BackgroundColor Lavender
+    BorderColor Indigo
+  }
+  .interface {
+  }
+  .abstract {
+  }
+  .Serializable {
+    BackgroundColor LightCyan
+    BorderColor Teal
+  }
+</style>
+         
+hide  <<inFocus>> stereotype
+hide  <<annotation>> stereotype
+hide  <<class>> stereotype
+hide  <<enum>> stereotype
+hide  <<record>> stereotype
+hide  <<interface>> stereotype
+hide  <<abstract>> stereotype
+@enduml

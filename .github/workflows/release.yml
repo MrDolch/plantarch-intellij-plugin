@@ -24,6 +24,12 @@ jobs:
       - name: Build
         run: ./gradlew build buildPlugin --info
 
+      - name: Discard regenerated doc images
+        # `build` runs the docsImages task, which regenerates docs/images with
+        # machine-dependent font metrics; the committed images are the source
+        # of truth and regenerated variants must not fail the clean-check.
+        run: git checkout -- docs/images/
+
       - name: Check for uncommited changes
         run: |
           if [[ "$(git status --porcelain)" != "" ]]; then

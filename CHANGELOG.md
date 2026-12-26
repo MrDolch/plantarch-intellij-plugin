@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
 * When the project fails to compile, the diagram shows the compiler errors as a note (between title and caption) instead of an empty diagram.

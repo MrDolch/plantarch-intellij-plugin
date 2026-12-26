@@ -4,7 +4,7 @@
 [![Version](https://img.shields.io/jetbrains/plugin/v/27601.svg)](https://plugins.jetbrains.com/plugin/27601)
 [![Downloads](https://img.shields.io/jetbrains/plugin/d/27601.svg)](https://plugins.jetbrains.com/plugin/27601)
 
-![Example PlantArch diagram](docs/example.svg)
+![Example PlantArch diagram](docs/images/action-start-new-diagram-libraries.svg)
 
 <!-- Plugin description -->
 PlantArch brings clear, interactive PlantUML architecture diagrams to IntelliJ IDEA.

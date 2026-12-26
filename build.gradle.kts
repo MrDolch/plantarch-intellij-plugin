@@ -261,3 +261,34 @@ sonarqube {
     property("sonar.branch.name", "main") // Setze hier den Branch-Namen
   }
 }
+
+// Doc-Bilder: rendert die Dependency-Diagramme des Plugins selbst (aus den
+// kompilierten Klassen, echte Asm.renderDiagram-Pipeline) als SVG plus
+// PUML-Quelle (ohne State-Block) nach docs/images — aktuell die beiden
+// Feature-Bilder (Libraries + Members). PNG bewusst nicht: gerastertes Text
+// ist fontabhaengig und liesse die Bilder zwischen Umgebungen altern.
+// Laeuft als Teil von `build` und explizit per `./gradlew docsImages`.
+val docsImages by tasks.registering(JavaExec::class) {
+  group = "documentation"
+  description = "Renders the plugin's own dependency diagrams into docs/images (SVG+PUML)."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set("com.github.mrdolch.plantarchintellijplugin.docs.DocsImagesGenerator")
+  val librariesFile = layout.buildDirectory.file("docs-images/libraries.txt")
+  doFirst {
+    // Externe Libraries (Compile-Classpath: Platform-Jars + Third-Party,
+    // ein Jar pro Zeile) für das Libraries-Feature-Bild.
+    librariesFile.get().asFile.parentFile.mkdirs()
+    librariesFile.get().asFile.writeText(
+        sourceSets["main"].compileClasspath.files
+            .filter { it.isFile && it.name.endsWith(".jar") }
+            .joinToString("\n"))
+  }
+  args(
+      layout.projectDirectory.dir("docs/images").asFile.absolutePath,
+      layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+      librariesFile.get().asFile.absolutePath,
+  )
+}
+
+tasks.named("build") { dependsOn(docsImages) }
