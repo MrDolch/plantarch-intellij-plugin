@@ -8,8 +8,8 @@ plugins {
   alias(libs.plugins.changelog) // Gradle Changelog Plugin
   alias(libs.plugins.qodana) // Gradle Qodana Plugin
   alias(libs.plugins.kover) // Gradle Kover Plugin
-  kotlin("plugin.serialization") version "2.0.20"
-  id("org.sonarqube") version "6.2.0.5505"
+  kotlin("plugin.serialization") version "2.4.0"
+  id("org.sonarqube") version "7.3.1.8318"
   id("checkstyle")
 }
 
@@ -34,17 +34,17 @@ repositories {
 // https://docs.gradle.org/current/userguide/platforms.html#sub:version-catalog
 dependencies {
   // Kotest Core
-  testImplementation("io.kotest:kotest-runner-junit5:5.9.1")
-  testImplementation("io.kotest:kotest-assertions-core:5.9.1")
+  testImplementation("io.kotest:kotest-runner-junit5:6.2.1")
+  testImplementation("io.kotest:kotest-assertions-core:6.2.1")
   testImplementation("io.kotest:kotest-framework-datatest:5.9.1")
 
-  implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3")
-  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-  implementation("com.charleskorn.kaml:kaml:0.61.0")
-  implementation("net.sourceforge.plantuml:plantuml:1.2025.4")
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0")
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+  implementation("com.charleskorn.kaml:kaml:0.104.0")
+  implementation("net.sourceforge.plantuml:plantuml:1.2026.6")
 
-  implementation("org.ow2.asm:asm:9.7.1")
-  implementation("org.ow2.asm:asm-commons:9.7.1")
+  implementation("org.ow2.asm:asm:9.10.1")
+  implementation("org.ow2.asm:asm-commons:9.10.1")
 
   // Batik ohne Xerces & xml-apis einbinden
   implementation("org.apache.xmlgraphics:batik-transcoder:1.19") {
