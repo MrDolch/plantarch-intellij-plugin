@@ -65,7 +65,13 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
   val result = ArrayList<SvgClassBox>(groups.length)
   for (i in 0 until groups.length) {
     val g = groups.item(i) as Element
-    val dataEntity = g.getAttribute("data-entity").takeIf { it.isNotBlank() }
+    // PlantUML ab 1.2026 nennt das Attribut data-qualified-name statt data-entity
+    // und liefert bei Paketen den qualifizierten Namen ("paket..`<alias>`").
+    // Gemessen wird der MD5-Alias — das letzte Segment.
+    val dataEntity =
+        (g.getAttribute("data-entity").takeIf { it.isNotBlank() }
+            ?: g.getAttribute("data-qualified-name").takeIf { it.isNotBlank() })
+            ?.substringAfterLast('.')
     val sourceLine = g.getAttribute("data-source-line").toIntOrNull()
 
     // 1) Box-Rechteck (erster <rect> im <g>)
