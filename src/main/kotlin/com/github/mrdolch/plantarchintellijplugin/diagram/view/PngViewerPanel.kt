@@ -56,7 +56,7 @@ class PngViewerPanel(
   private lateinit var image: BufferedImage
   lateinit var svg: String
   lateinit var puml: String
-  private lateinit var classNameBounds: Map<String, Rectangle>
+  private var svgClassBoxes: List<SvgClassBox> = emptyList()
   private var titleBounds: Rectangle? = null
   private var captionBounds: Rectangle? = null
   private var optionPanelState = optionPanel.optionPanelState
@@ -68,7 +68,7 @@ class PngViewerPanel(
     addMouseMotionListener(
         object : MouseMotionAdapter() {
           override fun mouseMoved(e: MouseEvent) {
-            val overClass = classNameBounds.values.any { it.contains(e.point) }
+            val overClass = svgClassBoxes.any { it.rect.contains(e.point) }
             cursor =
                 if (overClass) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                 else Cursor.getDefaultCursor()
@@ -78,18 +78,23 @@ class PngViewerPanel(
     addMouseListener(
         object : MouseAdapter() {
           override fun mouseClicked(e: MouseEvent) {
-            classNameBounds
-                .filter { it.value.contains(e.point) }
-                .forEach { (simplename, _) ->
+            svgClassBoxes
+                .firstOrNull { it.rect.contains(e.point) }
+                ?.let { box ->
+                  val simplename = box.text
                   if (simplename.endsWith(".jar")) {
                     if (optionPanelState.librariesDiscovered.contains(simplename))
                         if (history.mutate { optionPanelState.librariesToHide.add(simplename) })
                             onChange()
                   } else {
+                    val resolved =
+                        resolveSvgClassBox(box, optionPanelState.classesInDiagram, puml)
                     val matching =
-                        optionPanelState.classesInDiagram.filter {
-                          it.substringAfterLast(".", it) == simplename
-                        }
+                        if (resolved != null) listOf(resolved)
+                        else
+                            optionPanelState.classesInDiagram.filter {
+                              it.substringAfterLast(".", it) == simplename
+                            }
                     if (
                         history.mutate {
                           matching.forEach { classname ->
@@ -120,7 +125,7 @@ class PngViewerPanel(
     }
     image = renderPngFromSvg(svg)
     preferredSize = Dimension(image.width, image.height)
-    classNameBounds = collectSvgClassBoxes(svg).associate { it.asEntry() }
+    svgClassBoxes = collectSvgClassBoxes(svg)
     val collectSvgTitleAndCaption = collectSvgTitleAndCaption(svg)
     titleBounds =
         collectSvgTitleAndCaption
@@ -168,8 +173,7 @@ class PngViewerPanel(
         object : MouseAdapter() {
           private fun maybeShowPopup(e: MouseEvent) {
             if (!e.isPopupTrigger) return
-            val classUnderMouse =
-                classNameBounds.entries.firstOrNull { it.value.contains(e.point) }?.key
+            val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) }
             val titleUnderMouse = titleBounds?.contains(e.point) ?: false
             val captionUnderMouse = captionBounds?.contains(e.point) ?: false
             val popup =
@@ -192,9 +196,17 @@ class PngViewerPanel(
                         onChange()
                       }
 
-                  classUnderMouse == null -> buildGeneralPopup()
-                  classUnderMouse.endsWith(".jar") -> buildLibraryPopup(classUnderMouse)
-                  else -> buildClassPopup(classUnderMouse)
+                  box == null -> buildGeneralPopup()
+                  box.text.endsWith(".jar") -> buildLibraryPopup(box.text)
+                  else ->
+                      buildClassPopup(
+                          resolveSvgClassBox(
+                              box,
+                              optionPanelState.classesInDiagram,
+                              puml,
+                          )
+                              ?: box.text
+                      )
                 }
             popup.show(e.component, e.x, e.y)
           }
@@ -459,7 +471,7 @@ class PngViewerPanel(
               addActionListener {
                 val toHide =
                     optionPanelState.classesInDiagram
-                        .filter { it.substringAfterLast('.', it) == className }
+                        .filter { it == className || it.substringAfterLast('.', it) == className }
                         .filter { !optionPanelState.classesToHide.contains(it) }
                 // TODO: Chooser einbauen
                 if (toHide.isNotEmpty()) {

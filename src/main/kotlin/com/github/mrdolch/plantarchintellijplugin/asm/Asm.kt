@@ -285,6 +285,7 @@ object Asm {
 
     val uml = StringBuilder("@startuml\n")
     if (job.showPackages == ShowPackages.FLAT) uml.appendLine("set namespaceSeparator ::")
+    if (job.showPackages == ShowPackages.NESTED) uml.appendLine("!pragma useIntermediatePackages false")
 
     // Klassen deklarieren
     klassenInDiagram

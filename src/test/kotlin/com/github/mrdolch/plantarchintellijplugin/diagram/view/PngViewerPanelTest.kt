@@ -4,8 +4,15 @@ import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
 import com.intellij.mock.MockProject
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.awt.event.MouseEvent
+import java.io.ByteArrayOutputStream
+import net.sourceforge.plantuml.FileFormat
+import net.sourceforge.plantuml.FileFormatOption
+import net.sourceforge.plantuml.SourceStringReader
 
 class PngViewerPanelTest :
     StringSpec({
@@ -78,5 +85,82 @@ skinparam linetype polyline
       "should build panel based on puml" {
         testee.svg shouldNotContain "Dot executable does not exist"
         testee.svg shouldContain "PngViewerPanelKt"
+      }
+
+      "should toggle exactly the clicked class when simple names are ambiguous" {
+        // FLAT zweigt an :: ab, NESTED an . — sonst bliebe das Label der Vollname
+        // und es gäbe gar keine Mehrdeutigkeit zu testen.
+        val pumls =
+            mapOf(
+                ShowPackages.FLAT to
+                    """@startuml
+set namespaceSeparator ::
+class com.a::Foo
+interface com.b::Foo
+@enduml""",
+                ShowPackages.NESTED to
+                    """@startuml
+class com.a.Foo
+interface com.b.Foo
+@enduml""",
+            )
+
+        pumls.forEach { (mode, puml) ->
+          val state =
+              OptionPanelState(
+                  projectName = "Test",
+                  libraryPaths = emptySet(),
+                  classPaths = emptySet(),
+                  classesToAnalyze = mutableSetOf(),
+                  classesInDiagram = mutableSetOf("com.a.Foo", "com.b.Foo"),
+                  classesToHide = mutableSetOf(),
+                  targetPumlFile = "n/a",
+                  showPackages = mode,
+                  librariesToHide = mutableSetOf(),
+                  librariesDiscovered = mutableSetOf(),
+                  title = "",
+                  description = "",
+                  showUseByMethodNames = UseByMethodNames.NONE,
+                  plamtumlInlineOptions = "",
+                  markerClasses = mutableSetOf(),
+              )
+          val history = StateHistory(state)
+          val panel =
+              PngViewerPanel(
+                  puml,
+                  MockProject(null) {},
+                  OptionPanel(state, history) {},
+                  history,
+                  {},
+                  {},
+                  {},
+              )
+
+          // Boxes unabhängig nachrechnen (gleiches puml -> gleiches SVG -> gleiche Rects)
+          val out = ByteArrayOutputStream()
+          SourceStringReader(puml).outputImage(out, 0, FileFormatOption(FileFormat.SVG))
+          val fooBoxes =
+              collectSvgClassBoxes(out.toString(Charsets.UTF_8)).filter { it.text == "Foo" }
+          fooBoxes.size shouldBe 2
+
+          fooBoxes.forEach { box ->
+            state.classesToAnalyze.clear()
+            val expected = resolveSvgClassBox(box, state.classesInDiagram, puml)
+            expected shouldNotBe null
+            val event =
+                MouseEvent(
+                    panel,
+                    MouseEvent.MOUSE_CLICKED,
+                    System.currentTimeMillis(),
+                    0,
+                    box.rect.x + box.rect.width / 2,
+                    box.rect.y + box.rect.height / 2,
+                    1,
+                    false,
+                )
+            panel.dispatchEvent(event)
+            state.classesToAnalyze shouldBe setOf(expected)
+          }
+        }
       }
     })

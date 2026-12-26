@@ -141,9 +141,11 @@ object ExecPlantArch {
         classPaths = optionPanelState.classPaths.map { Path.of(it) }.toSet(),
         showPackages = optionPanelState.showPackages,
         showUseByMethodNames = optionPanelState.showUseByMethodNames,
-        classesToAnalyze = optionPanelState.classesToAnalyze,
-        classesToHide = optionPanelState.classesToHide,
-        librariesToHide = optionPanelState.librariesToHide,
+        // Snapshot der veränderbaren Mengen: der Analyzer liest sie auf einem
+        // Hintergrund-Thread, während der EDT sie per Klick mutieren kann (Data-Race).
+        classesToAnalyze = optionPanelState.classesToAnalyze.toSet(),
+        classesToHide = optionPanelState.classesToHide.toSet(),
+        librariesToHide = optionPanelState.librariesToHide.toSet(),
         markerClasses = MarkerClasses(optionPanelState.markerClasses),
         targetPumlFile = optionPanelState.targetPumlFile,
         showLibraries = optionPanelState.showLibraries,

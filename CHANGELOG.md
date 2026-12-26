@@ -13,6 +13,7 @@
 ### Fixed
 
 * Method calls hidden in lambdas or method references are now recognized under their real name (e.g. `ping`) instead of the SAM method name (`accept`): InvokeDynamic handle edges are named after the handle itself, and noise edges to bootstrap methods (`LambdaMetafactory`) are no longer emitted.
+* Clicking a class (or using its context menu) now selects exactly that class even when several classes share the same simple name (e.g. a class and an interface in different packages) — in `ShowPackages.NONE` via the unique md5 entity ID, in FLAT/NESTED via the class's declaration line in the diagram source. Previously all classes with the same simple name were toggled, and *Focus Class* never matched (it received the simple name while analysis matches full names).
 
 ## [0.2.4] - 2025-09-21
 

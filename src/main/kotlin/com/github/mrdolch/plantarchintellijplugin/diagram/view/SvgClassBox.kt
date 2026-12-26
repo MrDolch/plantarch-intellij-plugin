@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.asm.toMd5
 import java.awt.Rectangle
 import java.io.StringReader
 import javax.xml.XMLConstants
@@ -13,9 +14,12 @@ import org.w3c.dom.Node
 import org.w3c.dom.NodeList
 import org.xml.sax.InputSource
 
-data class SvgClassBox(val text: String, val rect: Rectangle) {
-  fun asEntry() = text to rect
-}
+data class SvgClassBox(
+    val text: String,
+    val rect: Rectangle,
+    val dataEntity: String? = null,
+    val sourceLine: Int? = null,
+)
 
 data class SvgLabel(val kind: Kind, val text: String, val rect: Rectangle) {
   enum class Kind {
@@ -61,6 +65,8 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
   val result = ArrayList<SvgClassBox>(groups.length)
   for (i in 0 until groups.length) {
     val g = groups.item(i) as Element
+    val dataEntity = g.getAttribute("data-entity").takeIf { it.isNotBlank() }
+    val sourceLine = g.getAttribute("data-source-line").toIntOrNull()
 
     // 1) Box-Rechteck (erster <rect> im <g>)
     val rectEl = firstChildByLocalName(g, "rect") ?: continue
@@ -112,9 +118,35 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
     val title = titleTextEl?.textContent?.trim().orEmpty()
     if (title.isEmpty()) continue
 
-    result += SvgClassBox(text = title, rect = rect)
+    result += SvgClassBox(text = title, rect = rect, dataEntity = dataEntity, sourceLine = sourceLine)
   }
   return result
+}
+
+private val DECLARED_NAME =
+    Regex("^(abstract\\s+class|class|interface|enum|annotation|record|object)\\s+([^\\s<{]+)")
+
+/**
+ * Findet den vollen Klassennamen zu einer SVG-Entity: bei `ShowPackages.NONE` über den
+ * md5-Alias in `data-entity`, bei FLAT/NESTED (wo `data-entity` nur der Kurzname ist)
+ * über [puml] und [SvgClassBox.sourceLine] (Deklarationszeile, 0-basiert). Null, wenn
+ * nichts passt — dann soll auf [SvgClassBox.text] zurückgefallen werden.
+ */
+fun resolveSvgClassBox(
+    box: SvgClassBox,
+    classesInDiagram: Collection<String>,
+    puml: String? = null,
+): String? {
+  box.dataEntity?.let { entity ->
+    classesInDiagram.firstOrNull { it.toMd5() == entity }
+  }?.let { return it }
+  if (puml != null && box.sourceLine != null) {
+    val line = puml.lineSequence().elementAtOrNull(box.sourceLine)
+    val declared = DECLARED_NAME.find(line.orEmpty())?.groupValues?.get(2)
+    val fullname = declared?.replace("::", ".")
+    if (fullname != null && classesInDiagram.contains(fullname)) return fullname
+  }
+  return null
 }
 
 /** Hilfen * */
