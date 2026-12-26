@@ -66,11 +66,11 @@ reopened with the same appearance.
 
 |===
 | Constraint | Value / Source
-| Host platform | IntelliJ IDEA `2024.2`–`2025.3` (build target: Community `IC` `2024.2.5`; `pluginSinceBuild=242`, `pluginUntilBuild=253.*`; bundled `com.intellij.java` required).
-| Language / JVM | Kotlin `2.0.21`, JVM toolchain 21.
-| Build | Gradle `8.13` with the IntelliJ Platform Gradle Plugin `2.7.2`.
-| Pinned dependencies | PlantUML `1.2025.4`, ASM `9.7.1`, kaml `0.61.0` (YAML, on kotlinx-serialization `1.7.3`), Apache Batik `1.19` (SVG→PNG).
-| Testing | kotest `5.9.1` (`kotest-runner-junit5`, `kotest-assertions-core`, `kotest-framework-datatest`) on the JUnit 5 platform.
+| Host platform | IntelliJ IDEA `2024.2`+ (build target: Community `IC` `2024.2.5`; `pluginSinceBuild=242`, no `untilBuild` upper bound; bundled `com.intellij.java` required).
+| Language / JVM | Kotlin `2.4.0`, JVM toolchain 21.
+| Build | Gradle `9.6` with the IntelliJ Platform Gradle Plugin `2.16.0`.
+| Pinned dependencies | PlantUML `1.2026.6`, ASM `9.10.1`, kaml `0.104.0` (YAML, on kotlinx-serialization `1.11.0`), Apache Batik `1.19` (SVG→PNG).
+| Testing | kotest `6.2.1` (`kotest-runner-junit5`, `kotest-assertions-core`; `kotest-framework-datatest` `5.9.1`) on the JUnit 5 platform.
 | Distribution | JetBrains Marketplace (plugin id `27601`); zip via the `buildPlugin` task.
 | CI/CD | GitHub Actions (`.github/workflows/release.yml`); release on push to the `release` branch.
 | Concurrency | A single global analysis at a time (`ExecPlantArch.TaskLock`); a pending job is kept and run when the lock frees.
