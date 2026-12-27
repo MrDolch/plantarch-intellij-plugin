@@ -103,6 +103,20 @@ jobs:
             
             Alternatively you can also download the jar from the marketplace website.
 
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Build plugin
+        # prepare_release checks out fresh and never builds (check_code runs in
+        # a separate job/workspace), so the plugin zip for the asset upload below
+        # must be built here. buildPlugin assembles the distributable without
+        # re-running tests (check_code already did that).
+        run: ./gradlew buildPlugin
+
       - name: Upload Assets
         uses: shogo82148/actions-upload-release-asset@v1
         with:
