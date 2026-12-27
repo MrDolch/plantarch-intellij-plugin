@@ -190,6 +190,7 @@ object Asm {
             Files.walk(root).use { stream ->
               stream
                   .filter { it.toString().endsWith(".class") }
+                  .sorted()
                   .forEach { p -> collectEdges(containers, Files.newInputStream(p), edges) }
             }
 

@@ -60,6 +60,7 @@ class Containers {
       Files.walk(path).use { stream ->
         stream
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { clazz ->
               val rel = path.relativize(clazz).toString()
               rel.removeSuffix(".class") // Klasse ohne Endung
@@ -100,6 +101,7 @@ class Containers {
       return Files.walk(base).use { paths ->
         paths
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { base.relativize(it).toString().removeSuffix(".class").replace('/', '.') }
             .filter { it != "module-info" }
             .toList()
