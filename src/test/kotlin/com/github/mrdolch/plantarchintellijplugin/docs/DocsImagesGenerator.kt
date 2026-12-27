@@ -18,9 +18,10 @@ import net.sourceforge.plantuml.SourceStringReader
  * Renders the plugin's own dependency diagrams as documentation images: it
  * analyses the compiled plugin classes with the real [Asm.renderDiagram]
  * pipeline and writes one SVG and the plain PlantUML source (without the
- * plugin state block) per image into the output directory. PNG output is
- * deliberately omitted: rasterized text depends on machine fonts and would
- * churn the committed images between environments.
+ * plugin state block) per image into the output directory. The SVG is rendered
+ * with PlantUML's deterministic width table so font metrics of the build
+ * machine cannot churn the committed images; PNG output is omitted for the
+ * same reason (rasterized text depends on machine fonts).
  *
  * It renders two feature demos for the docs: external libraries plus method
  * names on the arrows (ARROW), and the member list of a focused class with a
@@ -130,11 +131,17 @@ object DocsImagesGenerator {
     }
   }
 
-  /** Dasselbe Rendering wie die Plugin-Anzeige (SourceStringReader, vgl. PngViewerPanel). */
+  /**
+   * Wie die Plugin-Anzeige (SourceStringReader, vgl. PngViewerPanel), aber mit
+   * [FileFormat.SVG_DETERMINISTIC]: PlantUML nutzt dann eine eingebaute
+   * Zeichenbreitentabelle statt der AWT-/Systemschrift-Metriken, damit die
+   * committeten SVGs unabhängig von den installierten Fonts der Build-Umgebung
+   * identisch bleiben (die Plugin-Anzeige selbst bleibt bei [FileFormat.SVG]).
+   */
   private fun renderSvg(plantUml: String): String {
     val reader = SourceStringReader(plantUml)
     val out = ByteArrayOutputStream()
-    reader.generateImage(out, FileFormatOption(FileFormat.SVG))
+    reader.generateImage(out, FileFormatOption(FileFormat.SVG_DETERMINISTIC))
     require(out.size() > 0) { "PlantUML lieferte kein SVG" }
     return out.toString(Charsets.UTF_8)
   }
