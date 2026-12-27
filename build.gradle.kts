@@ -53,7 +53,7 @@ dependencies {
   }
   // Required at runtime: PNGTranscoder loads its PNG write adapters
   // (org.apache.batik.ext.awt.image.codec.*) from this module via reflection
-  implementation("org.apache.xmlgraphics:batik-codec:1.19") {
+  implementation("org.apache.xmlgraphics:batik-codec:1.20") {
     exclude(group = "xerces", module = "xercesImpl")
     exclude(group = "xml-apis", module = "xml-apis")
   }
