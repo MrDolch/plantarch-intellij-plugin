@@ -47,7 +47,7 @@ dependencies {
   implementation("org.ow2.asm:asm-commons:9.10.1")
 
   // Batik ohne Xerces & xml-apis einbinden
-  implementation("org.apache.xmlgraphics:batik-transcoder:1.19") {
+  implementation("org.apache.xmlgraphics:batik-transcoder:1.20") {
     exclude(group = "xerces", module = "xercesImpl")
     exclude(group = "xml-apis", module = "xml-apis")
   }
