@@ -184,9 +184,8 @@ jobs:
           git commit -m "Preparing for next development iteration"
           git push origin
 
-      - name: pull-request
-        uses: repo-sync/pull-request@v2
-        with:
-          destination_branch: "main"
-          pr_title: "Sync back"
-          pr_body: "An automated PR to sync changes back"
+      - name: Create sync-back pull request
+        # gh pr create uses GITHUB_TOKEN; the old repo-sync action 403s here.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr create --base main --head release --title "Sync back" --body "An automated PR to sync changes back"
