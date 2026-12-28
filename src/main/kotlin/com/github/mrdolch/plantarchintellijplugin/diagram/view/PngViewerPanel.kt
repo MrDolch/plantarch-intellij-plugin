@@ -96,15 +96,27 @@ class PngViewerPanel(
                             optionPanelState.classesInDiagram.filter {
                               it.substringAfterLast(".", it) == simplename
                             }
-                    if (
-                        history.mutate {
-                          matching.forEach { classname ->
-                            optionPanelState.classesToAnalyze.remove(classname) ||
+                    if (e.isShiftDown) {
+                      // Shift-Klick: "Focus only this Class" - alle anderen entfernen
+                      matching.firstOrNull()?.let { focusOnlyClass(it) }
+                    } else {
+                      // Normaler Klick: Toggle Focus (letzte Klasse bleibt erhalten)
+                      if (
+                          history.mutate {
+                            matching.forEach { classname ->
+                              val wasInFocus = optionPanelState.classesToAnalyze.remove(classname)
+                              if (!wasInFocus || optionPanelState.classesToAnalyze.isNotEmpty()) {
+                                // Entweder wurde sie nicht entfernt (war nicht da), oder es sind noch andere da
+                                if (!wasInFocus) optionPanelState.classesToAnalyze.add(classname)
+                              } else {
+                                // Sie war die letzte und wurde entfernt - wieder hinzufügen
                                 optionPanelState.classesToAnalyze.add(classname)
+                              }
+                            }
                           }
-                        }
-                    )
-                        onChange()
+                      )
+                          onChange()
+                    }
                   }
                 }
           }
@@ -442,20 +454,20 @@ class PngViewerPanel(
         )
       }
 
+  private fun focusOnlyClass(className: String) {
+    if (history.mutate {
+        optionPanelState.classesToAnalyze.clear()
+        optionPanelState.classesToAnalyze.add(className)
+        optionPanelState.classesToHide.remove(className)
+      })
+        onChange()
+  }
+
   private fun buildClassPopup(className: String): JPopupMenu =
       JPopupMenu().apply {
         add(
             JMenuItem(I18n.message("popup.menu.focus.class")).apply {
-              addActionListener {
-                if (
-                    history.mutate {
-                      optionPanelState.classesToAnalyze.clear()
-                      optionPanelState.classesToAnalyze.add(className)
-                      optionPanelState.classesToHide.remove(className)
-                    }
-                )
-                    onChange()
-              }
+              addActionListener { focusOnlyClass(className) }
             }
         )
         addSeparator()
