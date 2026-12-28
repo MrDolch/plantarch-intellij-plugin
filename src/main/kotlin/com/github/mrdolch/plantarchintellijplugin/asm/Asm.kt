@@ -353,16 +353,16 @@ object Asm {
       if (cluster.isNotEmpty()) uml.appendLine("}")
     }
 
-    // implements
+    // extends
     edgesInDiagram
-        .filter { it.kind == DepKind.IMPLEMENTS }
+        .filter { it.kind == DepKind.EXTENDS }
         .map { "${it.from.id} -up-|> ${it.to.id}" }
         .distinct()
         .forEach { uml.appendLine(it) }
 
     // implements
     edgesInDiagram
-        .filter { it.kind == DepKind.EXTENDS }
+        .filter { it.kind == DepKind.IMPLEMENTS }
         .map { ("${it.from.id} .up.|> ${it.to.id}") }
         .distinct()
         .forEach { uml.appendLine(it) }

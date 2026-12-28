@@ -8,7 +8,7 @@ import java.lang.annotation.Target;
 /** Service annotation for demonstrating ANNOTATION edges. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-public @interface DemoServiceAnnotation {
+public @interface Stateless {
 
   String value() default "";
 }
