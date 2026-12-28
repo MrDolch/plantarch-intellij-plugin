@@ -3,6 +3,7 @@ package com.github.mrdolch.plantarchintellijplugin.asm
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.jar.JarFile
 import org.objectweb.asm.ClassReader
 
@@ -121,12 +122,10 @@ object Asm {
   fun renderDiagram(parameters: Parameters): Result {
     parameters.compileError?.let { return compileErrorResult(parameters, it) }
 
-    val containers = Containers()
-    parameters.libraryPaths.forEach { containers.addLibrary(it) }
-    parameters.classPaths.forEach { containers.addLibrary(it) }
+    val containers = ContainersCache.get(parameters.libraryPaths, parameters.classPaths)
 
     val promotedJars: Set<Path> =
-        findJarsContainingClasses(parameters.libraryPaths, parameters.classesToAnalyze)
+        findJarsContainingClasses(containers, parameters.classesToAnalyze)
 
     val effectiveRoots = parameters.classPaths.toMutableSet().apply { addAll(promotedJars) }
 
@@ -168,26 +167,23 @@ object Asm {
   }
 
   private fun findJarsContainingClasses(
-      libraryPaths: Set<Path>,
+      containers: Containers,
       classesToAnalyze: Set<String>,
   ): Set<Path> {
     if (classesToAnalyze.isEmpty()) return emptySet()
-    val wanted = classesToAnalyze.map { it.replace('.', '/') + ".class" }.toSet()
     val result = mutableSetOf<Path>()
-    libraryPaths.forEach { p ->
-      if (p.toString().endsWith(".jar")) {
-        JarFile(p.toFile()).use { jar ->
-          val hasAny = jar.entries().asSequence().any { e -> e.name in wanted }
-          if (hasAny) result.add(p)
-        }
+    containers.jarPathsByContainer.forEach { (jarPath, container) ->
+      val hasAny = classesToAnalyze.any { fullname ->
+        containers.getContainerOfClass(fullname) == container
       }
+      if (hasAny) result.add(jarPath)
     }
     return result
   }
 
   fun scanClassPath(containers: Containers, roots: Set<Path>): Set<ClassDeps> {
-    val edges = linkedSetOf<Edge>()
-    roots.forEach { root ->
+    val edges = ConcurrentHashMap.newKeySet<Edge>()
+    roots.parallelStream().forEach { root ->
       when {
         Files.isDirectory(root) ->
             Files.walk(root).use { stream ->
@@ -217,7 +213,7 @@ object Asm {
   private fun collectEdges(
       containers: Containers,
       inputStream: InputStream,
-      edges: LinkedHashSet<Edge>,
+      edges: MutableSet<Edge>,
   ) =
       inputStream.use { ins ->
         ClassReader(ins).accept(ClassDependencyCollector(containers, edges), OPTIONS)
