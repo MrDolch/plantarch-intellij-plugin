@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Simple collaborator so the dependency diagram has more than one node. */
+@DemoServiceAnnotation("demo")
 public class DemoService {
 
   private final List<String> names = new ArrayList<>();
