@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * God class that demonstrates all PlantArch diagram features in one place.
+ * Main application class that demonstrates all PlantArch diagram features in one place.
  * 
  * Features covered:
  * - Class types: abstract, enum, annotation, record, interface
@@ -26,7 +26,7 @@ import java.util.Set;
  * - Library dependencies (JAR containers: Guava)
  */
 @DemoAnnotation("god-class")
-public class DemoGodClass extends DemoBase implements DemoInterface {
+public class MainApp extends DemoBase implements DemoInterface {
 
   // Field types (FIELD_TYPE) and field access (FIELD_ACCESS)
   private String stringField;

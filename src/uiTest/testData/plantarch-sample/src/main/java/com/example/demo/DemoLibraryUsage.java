@@ -11,7 +11,7 @@ public class DemoLibraryUsage {
 
     // java.io (library dependency)
     try {
-      java.io.StringWriter writer = new java.io.StringWriter();
+      java.io.Writer writer = new java.io.StringWriter();
       writer.write("test");
     } catch (java.io.IOException e) {
       e.printStackTrace();
@@ -22,6 +22,6 @@ public class DemoLibraryUsage {
     java.time.Duration duration = java.time.Duration.ofDays(1);
 
     System.out.println(list.size() + map.size() + set.size());
-    System.out.println(now + duration);
+    System.out.println(now.plus(duration));
   }
 }
