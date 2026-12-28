@@ -40,7 +40,7 @@ public class MainApp extends DemoBase implements DemoInterface {
   
   // Generic fields (GENERIC)
   private DemoGeneric<String> genericField;
-  private DemoGenericBounds<DemoBase> boundedGenericField;
+  private DemoGenericBounds<DemoImplementation> boundedGenericField;
 
   // Public method with various parameter and return types
   public String godMethod(
@@ -79,17 +79,15 @@ public class MainApp extends DemoBase implements DemoInterface {
     return param1;
   }
 
-  // Abstract method implementation (EXTENDS to ABSTRACT_CLASS)
-  @Override
-  public void abstractMethod() {
-    System.out.println("Abstract method implemented");
-  }
-
   // Interface method implementation (IMPLEMENTS)
   @Override
   public void interfaceMethod() {
     System.out.println("Interface method implemented");
   }
+
+  // Abstract method from DemoAbstract is not overridden here because MainApp
+  // extends DemoBase (not DemoAbstract). The abstract feature is demonstrated
+  // by DemoAbstractExtension instead.
 
   // Static members with {static} annotation
   public static String staticField = "Static";
@@ -134,7 +132,10 @@ public class MainApp extends DemoBase implements DemoInterface {
     DemoAbstractExtension abstractExt = new DemoAbstractExtension();
     DemoImplementation impl = new DemoImplementation();
     DemoRecord record = new DemoRecord("test", 42);
-    
-    System.out.println(service + abstractExt + impl + record);
+
+    System.out.println(service.toString());
+    System.out.println(abstractExt.toString());
+    System.out.println(impl.toString());
+    System.out.println(record.toString());
   }
 }
