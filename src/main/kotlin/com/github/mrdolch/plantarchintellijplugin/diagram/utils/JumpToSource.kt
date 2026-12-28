@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.utils
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.intellij.ide.util.PsiElementListCellRenderer
 import com.intellij.navigation.NavigationItem
 import com.intellij.notification.NotificationGroupManager
@@ -27,7 +28,7 @@ object JumpToSource {
       if (cls != null && elementIsInSources(project, cls)) {
         navigateToElement(project, cls)
       } else {
-        notifyNotFound(project, "$classNameOrFqn (not in sources)")
+        notifyNotFound(project, I18n.message("jump.to.source.not.in.sources", classNameOrFqn))
       }
       return
     }
@@ -37,7 +38,7 @@ object JumpToSource {
     val candidates = all.filter { elementIsInSources(project, it) }
 
     when (candidates.size) {
-      0 -> notifyNotFound(project, "$classNameOrFqn (not in sources)")
+      0 -> notifyNotFound(project, I18n.message("jump.to.source.not.in.sources", classNameOrFqn))
       1 -> navigateToElement(project, candidates.first())
       else -> {
         val renderer =
@@ -54,7 +55,7 @@ object JumpToSource {
         runCatching {
           JBPopupFactory.getInstance()
               .createPopupChooserBuilder(candidates.toList())
-              .setTitle("Jump to Source: $classNameOrFqn")
+              .setTitle(I18n.message("popup.jump.to.source.title", classNameOrFqn))
               .setRenderer(renderer)
               .setItemChosenCallback { navigateToElement(project, it) }
               .createPopup()
@@ -87,7 +88,10 @@ object JumpToSource {
   private fun notifyNotFound(project: Project, name: String) {
     NotificationGroupManager.getInstance()
         .getNotificationGroup("PlantArch")
-        .createNotification("Class not found in sources: $name", NotificationType.WARNING)
+        .createNotification(
+            I18n.message("notification.class.not.found.in.sources", name),
+            NotificationType.WARNING,
+        )
         .notify(project)
   }
 }

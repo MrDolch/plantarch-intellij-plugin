@@ -73,6 +73,9 @@ data class Parameters(
      * messages and may be empty (e.g. when the build was aborted without messages).
      */
     val compileError: List<String>? = null,
+    val buildErrorTitle: String = "<b>Build failed</b>",
+    val buildErrorText: String =
+        "The project could not be compiled, so no diagram could be generated.",
 )
 
 data class MarkerClasses(val values: Set<String>) {
@@ -144,8 +147,8 @@ object Asm {
     val uml = StringBuilder("@startuml\n")
     job.title?.let { uml.appendLine("title\n$it\nendtitle") }
     uml.appendLine("note as PLANTARCH_BUILD_ERROR")
-    uml.appendLine("  <b>Build failed</b>")
-    uml.appendLine("  The project could not be compiled, so no diagram could be generated.")
+    uml.appendLine("  ${job.buildErrorTitle}")
+    uml.appendLine("  ${job.buildErrorText}")
     if (messages.isNotEmpty()) {
       uml.appendLine("  ----")
       messages.forEach { uml.appendLine("  $it") }

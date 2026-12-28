@@ -6,7 +6,7 @@
 :icons: font
 :source-highlighter: rouge
 
-Version 0.3.0 · https://github.com/MrDolch/plantarch-intellij-plugin[repository] ·
+https://github.com/MrDolch/plantarch-intellij-plugin[repository] ·
 https://plugins.jetbrains.com/plugin/27601[JetBrains Marketplace]
 
 This document describes the architecture of the *PlantArch Live Analyzer* IntelliJ IDEA
@@ -66,11 +66,11 @@ reopened with the same appearance.
 
 |===
 | Constraint | Value / Source
-| Host platform | IntelliJ IDEA `2024.2`+ (build target: Community `IC` `2024.2.5`; `pluginSinceBuild=242`, no `untilBuild` upper bound; bundled `com.intellij.java` required).
-| Language / JVM | Kotlin `2.4.0`, JVM toolchain 21.
-| Build | Gradle `9.6` with the IntelliJ Platform Gradle Plugin `2.16.0`.
-| Pinned dependencies | PlantUML `1.2026.6`, ASM `9.10.1`, kaml `0.104.0` (YAML, on kotlinx-serialization `1.11.0`), Apache Batik `1.19` (SVG→PNG).
-| Testing | kotest `6.2.1` (`kotest-runner-junit5`, `kotest-assertions-core`; `kotest-framework-datatest` `5.9.1`) on the JUnit 5 platform.
+| Host platform | IntelliJ IDEA (build target: Community `IC`; `pluginSinceBuild` set, no `untilBuild` upper bound; bundled `com.intellij.java` required).
+| Language / JVM | Kotlin, JVM toolchain.
+| Build | Gradle with the IntelliJ Platform Gradle Plugin.
+| Dependencies | PlantUML, ASM (`asm` + `asm-commons`), kaml (YAML, on kotlinx-serialization), Apache Batik (`batik-transcoder` + `batik-codec`, SVG→PNG).
+| Testing | kotest (`kotest-runner-junit5`, `kotest-assertions-core`; `kotest-framework-datatest`) on the JUnit platform.
 | Distribution | JetBrains Marketplace (plugin id `27601`); zip via the `buildPlugin` task.
 | CI/CD | GitHub Actions (`.github/workflows/release.yml`); release on push to the `release` branch.
 | Concurrency | A single global analysis at a time (`ExecPlantArch.TaskLock`); a pending job is kept and run when the lock frees.
@@ -140,7 +140,7 @@ The plugin decomposes into five packages plus a top-level i18n helper. The analy
 | `configuration` | Per-project default configuration (data, persistence service, settings UI).
 | `diagram.view` | The diagram editor: rendering, interaction, state, undo/redo, persistence.
 | `diagram.utils` | Navigation helpers (JumpToSource, JumpToLibrary).
-| `I18n` | Localized messages via `DynamicBundle` (`messages/i18n.properties`).
+| `I18n` | Localized messages via `DynamicBundle` (`messages/i18n.properties`, `messages/i18n_de.properties`).
 |===
 
 Overall flow (text form):
@@ -169,7 +169,7 @@ ActionStartNewDiagram ──selects class──▶ ExecPlantArch (background tas
 |===
 | Element | Responsibility
 | `Asm` (`Asm.kt`) | Orchestrates a diagram run: `Parameters`, `analyzeClasses`/`renderDiagram`, and the PlantUML emission (`ToPlantUml`). Defines `DepKind`, `ShowPackages`, `UseByMethodNames`, `MarkerClasses`, `Result`, `AsmError`.
-| `ClassDependencyCollector` | An ASM `ClassVisitor` (ASM9) that walks each class and emits `Edge`s (extends/implements/field/method/annotation/generic/…) and UML-notation members into the `Klasse`.
+| `ClassDependencyCollector` | An ASM `ClassVisitor` (ASM visitor API) that walks each class and emits `Edge`s (extends/implements/field/method/annotation/generic/…) and UML-notation members into the `Klasse`.
 | `Containers` | Maps class names to their owning container (JAR/directory/JRT module); scans the classpath; holds `Klasse`/`Klassenart`/`Container` and the md5-based container/class ids.
 | `Klasse` / `Edge` / `DepKind` | The graph model: classes (with members and kind) and typed dependency edges.
 |===
@@ -359,7 +359,8 @@ The plugin is a pure client-side IDE plugin; there is no backend.
 
 === 8.6 Internationalization
 
-* All user-facing strings go through `I18n` (`DynamicBundle`, `messages/i18n.properties`).
+* All user-facing strings are localized via `I18n` (`DynamicBundle`, `messages/i18n.properties`) and `<resource-bundle>` in `plugin.xml`.
+* `messages/i18n_de.properties` provides the German translation; `I18nTest` verifies matching keys and placeholders across bundles.
 
 === 8.7 Testing
 
@@ -374,7 +375,7 @@ The plugin is a pure client-side IDE plugin; there is no backend.
 |===
 | ID | Decision | Rationale | Consequences
 | A1 | Analyze *bytecode* with ASM, not PSI/source. | Language-agnostic; captures dependencies into compiled libraries uniformly. | Requires compiled classes; library JARs must be on the classpath.
-| A2 | Render via *PlantUML* (text → SVG). | Portable, diffable, scriptable diagram source; no custom layout engine. | PlantUML version pinned; rendering is font/geometry dependent.
+| A2 | Render via *PlantUML* (text → SVG). | Portable, diffable, scriptable diagram source; no custom layout engine. | External renderer dependency; rendering is font/geometry dependent.
 | A3 | Diagrams are `*.diagram` *files* with YAML state. | Diagrams are persistent, reopenable, shareable artifacts. | File format must stay backward-compatible; VFS integration required.
 | A4 | md5-based entity ids for classes/containers. | Stable click targets across re-renders. | Ids are opaque; collisions theoretically possible (md5).
 | A5 | Single global `TaskLock` + pending job. | Bound resource usage; predictable behavior on large projects. | Concurrent requests are queued/cancelled, not run in parallel.

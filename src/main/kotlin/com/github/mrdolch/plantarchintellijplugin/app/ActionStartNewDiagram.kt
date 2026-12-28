@@ -1,9 +1,10 @@
 package com.github.mrdolch.plantarchintellijplugin.app
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.configuration.Configuration
 import com.github.mrdolch.plantarchintellijplugin.configuration.PersistConfigurationService
 import com.github.mrdolch.plantarchintellijplugin.diagram.utils.ProjectClassChooser
-import com.github.mrdolch.plantarchintellijplugin.diagram.view.DiagramEditor.Companion.INITIAL_PUML
+import com.github.mrdolch.plantarchintellijplugin.diagram.view.DiagramEditor.Companion.initialPuml
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.OptionPanelState
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.OptionPanelState.Companion.MARKER_ENDCONFIG
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.OptionPanelState.Companion.MARKER_STARTCONFIG
@@ -28,7 +29,10 @@ class ActionStartNewDiagram : AnAction() {
       if (className == null) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup("PlantArch")
-            .createNotification("Cannot start a new Diagram", NotificationType.WARNING)
+            .createNotification(
+                I18n.message("notification.cannot.start.diagram.title"),
+                NotificationType.WARNING,
+            )
             .notify(project)
         return
       }
@@ -39,7 +43,7 @@ class ActionStartNewDiagram : AnAction() {
 
       writeDiagramAndOpenEditor(
           project,
-          "$INITIAL_PUML\n$MARKER_STARTCONFIG\n${options.toYaml()}$MARKER_ENDCONFIG\n",
+          "${initialPuml()}\n$MARKER_STARTCONFIG\n${options.toYaml()}$MARKER_ENDCONFIG\n",
           options.targetPumlFile,
       )
     }
@@ -65,7 +69,7 @@ private fun writeDiagramAndOpenEditor(
 
   WriteCommandAction.runWriteCommandAction(
       project,
-      "Create UML Diagram",
+      I18n.message("action.create.uml.diagram"),
       null,
       {
         val parentDir =
