@@ -16,13 +16,9 @@ configuration (`build.gradle.kts`, `gradle.properties`).
 
 == 1. Introduction and Goals
 
-*PlantArch Live Analyzer* turns a Java/Kotlin project's compiled bytecode into an
-interactive dependency diagram. The user picks a focus class; the plugin scans the project
-classpath with the ASM bytecode framework, builds a dependency graph, renders a PlantUML
-class diagram, and presents it as SVG inside the IDE. From the diagram the user can focus
-or hide classes and libraries, jump to source or to the owning JAR, and undo/redo every
-interaction. Each diagram is persisted as a `*.diagram` file (YAML view-state) and can be
-reopened with the same appearance.
+*PlantArch Live Analyzer* offers developers a temporary architectural view of their code — an X-ray-like window into the current structure, not a permanent documentation artifact. The driving insight: "documentation is in the code," but implicit dependencies are hard to grasp without making them visible. When a developer needs to understand how classes relate *right now*, they open PlantArch, explore the dependency graph, and close it when done.
+
+The plugin turns a Java/Kotlin project's compiled bytecode into an interactive dependency diagram. The user picks a focus class; the plugin scans the project classpath with the ASM bytecode framework, builds a dependency graph, renders a PlantUML class diagram, and presents it as SVG inside the IDE. From the diagram the user can focus or hide classes and libraries, jump to source or to the owning JAR, and undo/redo every interaction. Each diagram is persisted as a `*.diagram` file (YAML view-state) and can be reopened with the same appearance — but the primary use case is exploration, not archival documentation.
 
 === 1.1 Requirements Overview
 
@@ -42,25 +38,25 @@ reopened with the same appearance.
 
 === 1.2 Quality Goals
 
-|===
-| Priority | Quality goal | Measure
-| 1 | Responsiveness | Bytecode analysis runs off the EDT (background task); the UI never blocks.
-| 1 | Correctness | Dependency edges come from real bytecode (ASM), filtered for synthetic/bridge/Object noise.
-| 2 | Interactivity | Click targets resolved from SVG geometry; focus/hide/jump feel immediate.
-| 2 | Persistence | Diagrams are reopenable artifacts (`*.diagram` + YAML), not ephemeral views.
-| 3 | Portability | The diagram is PlantUML text — reviewable, diffable, renderable outside the IDE.
-| 3 | Robustness | Analysis errors are data (`AsmError`); the diagram still renders what could be analyzed.
-|===
+||===
+|| Priority | Quality goal | Measure
+|| 1 | Responsiveness | Bytecode analysis runs off the EDT (background task); the UI never blocks.
+|| 1 | Correctness | Dependency edges come from real bytecode (ASM), filtered for synthetic/bridge/Object noise.
+|| 2 | Interactivity | Click targets resolved from SVG geometry; focus/hide/jump feel immediate.
+|| 2 | Exploration-first design | The tool is optimized for quick architectural exploration, not long-term archival. Diagrams are reopenable but ephemeral by nature.
+|| 3 | Portability | The diagram is PlantUML text — reviewable, diffable, renderable outside the IDE.
+|| 3 | Robustness | Analysis errors are data (`AsmError`); the diagram still renders what could be analyzed.
+||===
 
 === 1.3 Stakeholders
 
-|===
-| Stakeholder | Expectation
-| Plugin users (developers / software architects) | Fast, accurate, interactive dependency diagrams to understand and communicate architecture.
-| Plugin maintainers | A maintainable, tested codebase; reproducible builds and releases.
-| IntelliJ Platform | A well-behaved plugin (correct threading, EDT rules, lifecycle, no leaks).
-| JetBrains Marketplace | A signed, versioned plugin artifact that passes review.
-|===
+||===
+|| Stakeholder | Expectation
+|| Plugin users (developers / software architects) | Fast, accurate, interactive dependency diagrams to explore and understand architecture on demand.
+|| Plugin maintainers | A maintainable, tested codebase; reproducible builds and releases.
+|| IntelliJ Platform | A well-behaved plugin (correct threading, EDT rules, lifecycle, no leaks).
+|| JetBrains Marketplace | A signed, versioned plugin artifact that passes review.
+||===
 
 == 2. Architecture Constraints
 
@@ -82,17 +78,16 @@ reopened with the same appearance.
 
 === 3.1 Business Context
 
-The plugin is a tool *inside* IntelliJ IDEA. It has no server component; everything runs in
-the user's IDE process.
+The plugin is a tool *inside* IntelliJ IDEA that provides on-demand architectural exploration. It has no server component; everything runs in the user's IDE process. The primary use case: a developer wants to understand how classes relate *right now* — they open PlantArch, explore the dependency graph, and close it when done. Diagrams can be saved and reopened, but the tool is designed for exploration, not archival documentation.
 
-|===
-| Actor / System | Interaction
-| Developer / architect (user) | Triggers analysis (Tools menu), interacts with the diagram, navigates.
-| IntelliJ IDEA (host) | Provides the project model, classpath, PSI, VFS, editor framework, actions, settings.
-| Project classpath | Input: the project's compiled classes and dependency JARs (incl. the JDK / JRT modules).
-| PlantUML (bundled library) | Renders the generated PlantUML text to SVG.
-| JetBrains Marketplace | Distribution channel for the signed plugin zip.
-|===
+||===
+|| Actor / System | Interaction
+|| Developer / architect (user) | Triggers analysis (Tools menu), explores the diagram interactively, navigates to source or JARs.
+|| IntelliJ IDEA (host) | Provides the project model, classpath, PSI, VFS, editor framework, actions, settings.
+|| Project classpath | Input: the project's compiled classes and dependency JARs (incl. the JDK / JRT modules).
+|| PlantUML (bundled library) | Renders the generated PlantUML text to SVG.
+|| JetBrains Marketplace | Distribution channel for the signed plugin zip.
+||===
 
 === 3.2 Technical Context
 
@@ -117,8 +112,7 @@ The solution rests on a few basic decisions (detailed in <<9, section 9>>):
   for libraries, so dependencies into third-party JARs are captured uniformly.
 * *PlantUML as the rendering engine*. The analysis produces PlantUML text, which PlantUML
   renders to SVG. This keeps the diagram portable, diffable, and scriptable.
-* *Diagrams are files*. A diagram is a `*.diagram` virtual file holding YAML view-state, so
-  it is a persistent, reopenable artifact rather than an ephemeral panel.
+* *Diagrams are files, but exploration-first*. A diagram is a `*.diagram` virtual file holding YAML view-state, so it can be reopened — but the tool is optimized for quick architectural exploration, not long-term archival. The primary use case is "I need to understand this code right now."
 * *Interactive SVG*. Clicks are resolved against the SVG geometry (class boxes / container
   boxes), enabling focus/hide/jump without a separate layout model.
 * *Background analysis with a single lock*. Only one analysis runs at a time; further
