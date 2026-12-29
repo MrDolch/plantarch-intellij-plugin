@@ -10,6 +10,7 @@ import com.github.mrdolch.plantarchintellijplugin.diagram.view.OptionPanelState.
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.OptionPanelState.Companion.MARKER_STARTCONFIG
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.command.WriteCommandAction
@@ -21,6 +22,8 @@ import com.intellij.psi.PsiDocumentManager
 import java.nio.file.Paths
 
 class ActionStartNewDiagram : AnAction() {
+
+  override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
   override fun actionPerformed(e: AnActionEvent) {
     e.project?.let { project ->
