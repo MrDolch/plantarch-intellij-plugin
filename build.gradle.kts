@@ -181,13 +181,15 @@ tasks {
   // JavaVersion parser doesn't know yet (JetBrains issue MPS-38662, fixed in
   // newer platforms). Remove the persisted sandbox state before each run so
   // the IDE starts with a clean default state instead.
-  matching { it.name == "runIde" || it.name == "runIdeForUiTests" }.configureEach {
+  matching { it.name == "runIde" || it.name == "runIdeForUiTests" || it.name == "runIdeForUiTestsDe" }.configureEach {
     val sandboxDir = layout.buildDirectory.dir("idea-sandbox")
     doFirst {
+      // Delete the entire config directory to ensure no stale state persists.
+      // The IDE will recreate it with fresh defaults on startup.
       sandboxDir.get().asFile
         .walkTopDown()
-        .filter { it.isFile && it.name == "app-internal-state.db" && it.parentFile.name == "config" }
-        .forEach { it.delete() }
+        .filter { it.isDirectory && it.name.startsWith("config") }
+        .forEach { it.deleteRecursively() }
     }
   }
 }
