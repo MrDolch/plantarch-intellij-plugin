@@ -78,7 +78,7 @@ The plugin turns a Java/Kotlin project's compiled bytecode into an interactive d
 
 === 3.1 Business Context
 
-The plugin is a tool *inside* IntelliJ IDEA that provides on-demand architectural exploration. It has no server component; everything runs in the user's IDE process. The primary use case: a developer wants to understand how classes relate *right now* — they open PlantArch, explore the dependency graph, and close it when done. Diagrams can be saved and reopened, but the tool is designed for exploration, not archival documentation.
+The plugin is a tool *inside* IntelliJ IDEA that provides on-demand architectural exploration. It has no server component; everything runs in the user's IDE process. The primary use case: a developer wants to understand how classes relate *right now* — they open PlantArch, explore the dependency graph, and close it when done. Diagrams can be saved and reopened, but the tool is designed for exploration, not archival documentation. This is why diagrams are created in the system's temporary directory by default — they are ephemeral artifacts meant for immediate exploration, not permanent project files.
 
 ||===
 || Actor / System | Interaction
