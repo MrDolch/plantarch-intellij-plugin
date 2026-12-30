@@ -3,35 +3,46 @@ class "ActionStartNewDiagram" as 104e1bd7bfb8b1f814c1ca3f5572cc10<<inFocus>><<cl
     ---
     + ActionStartNewDiagram
     + actionPerformed
+    + getActionUpdateThread
 }
 class "ActionStartNewDiagramKt" as 52fba35620e3f57653c32a40227475eb<<class>>
+class "I18n" as 5a5a3269a0620fed1d2f8a812fcf3fa7<<class>>
+record "OptionPanelState" as 37807fb1a0eca7452ca0654673d11276<<Serializable>><<record>>
+class "DiagramEditor" as 2db2ccd2f7ca6d5c0b71a57bd1e7d689<<class>>
 class "ProjectClassChooser" as b54e8d1b0e1b6a7d7d8f4230f84cf204<<class>>
 class "Configuration" as 374e3dcd9bc980c0f5325de52281735c<<class>>
-record "OptionPanelState" as 37807fb1a0eca7452ca0654673d11276<<Serializable>><<record>>
+37807fb1a0eca7452ca0654673d11276 ..> 374e3dcd9bc980c0f5325de52281735c : getMarkerClasses\ngetPlantumlOptions\ngetShowMethodNames\ngetShowPackages
+37807fb1a0eca7452ca0654673d11276 ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> 37807fb1a0eca7452ca0654673d11276 : Companion\nfromYaml\ngetClassesInDiagram\ngetClassesToAnalyze\ngetClassesToHide\ngetDescription\ngetLibrariesDiscovered\ngetLibrariesToHide\ngetMarkerClasses\ngetPlamtumlInlineOptions\ngetProjectName\ngetShowDependencies\ngetShowLibraries\ngetShowPackages\ngetShowUseByMethodNames\ngetTitle\nsetDescription\nsetPlamtumlInlineOptions\nsetShowDependencies\nsetShowLibraries\nsetShowPackages\nsetShowUseByMethodNames\nsetTitle
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
 104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 52fba35620e3f57653c32a40227475eb : access$getConfiguration\naccess$tryGetClassName\naccess$writeDiagramAndOpenEditor
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 37807fb1a0eca7452ca0654673d11276 : Companion\ncreateDefaultOptionPanelState\ngetTargetPumlFile\ntoYaml
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 2db2ccd2f7ca6d5c0b71a57bd1e7d689 : Companion\ninitialPuml
 104e1bd7bfb8b1f814c1ca3f5572cc10 ..> b54e8d1b0e1b6a7d7d8f4230f84cf204 : INSTANCE\nopenProjectClassDialog
 104e1bd7bfb8b1f814c1ca3f5572cc10 .[dotted].> 374e3dcd9bc980c0f5325de52281735c
-104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 37807fb1a0eca7452ca0654673d11276 : Companion\ncreateDefaultOptionPanelState\ngetTargetPumlFile\ntoYaml
+52fba35620e3f57653c32a40227475eb ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
 52fba35620e3f57653c32a40227475eb .[dotted].> 374e3dcd9bc980c0f5325de52281735c
-37807fb1a0eca7452ca0654673d11276 ..> 374e3dcd9bc980c0f5325de52281735c : getMarkerClasses\ngetPlantumlOptions\ngetShowMethodNames\ngetShowPackages
+b54e8d1b0e1b6a7d7d8f4230f84cf204 ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
 object "app-client.jar" as eee048e1769cd4d0f4e8ab05c8274ee5 {
 com.intellij.notification.Notification
 com.intellij.notification.NotificationGroup
 com.intellij.notification.NotificationGroupManager
 com.intellij.notification.NotificationType
+com.intellij.openapi.actionSystem.ActionUpdateThread
 com.intellij.openapi.actionSystem.AnAction
 com.intellij.openapi.actionSystem.AnActionEvent
+}
+object "util-8.jar" as 24f5cf47a74abd51590182f0b1e916c3 {
+com.intellij.openapi.project.Project
 }
 object "kotlin-stdlib-2.4.10.jar" as 1b81545832619d87b57b3e560e03d7eb {
 kotlin.Metadata
 kotlin.jvm.internal.Intrinsics
 }
-object "util-8.jar" as 24f5cf47a74abd51590182f0b1e916c3 {
-com.intellij.openapi.project.Project
-}
 104e1bd7bfb8b1f814c1ca3f5572cc10 ..> eee048e1769cd4d0f4e8ab05c8274ee5
-104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 1b81545832619d87b57b3e560e03d7eb
 104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 24f5cf47a74abd51590182f0b1e916c3
+104e1bd7bfb8b1f814c1ca3f5572cc10 ..> 1b81545832619d87b57b3e560e03d7eb
 title
 Details of ActionStartNewDiagram
 endtitle

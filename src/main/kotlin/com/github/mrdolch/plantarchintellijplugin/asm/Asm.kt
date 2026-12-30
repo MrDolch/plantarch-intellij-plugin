@@ -3,6 +3,7 @@ package com.github.mrdolch.plantarchintellijplugin.asm
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.jar.JarFile
 import org.objectweb.asm.ClassReader
 
@@ -73,6 +74,9 @@ data class Parameters(
      * messages and may be empty (e.g. when the build was aborted without messages).
      */
     val compileError: List<String>? = null,
+    val buildErrorTitle: String = "<b>Build failed</b>",
+    val buildErrorText: String =
+        "The project could not be compiled, so no diagram could be generated.",
 )
 
 data class MarkerClasses(val values: Set<String>) {
@@ -118,12 +122,10 @@ object Asm {
   fun renderDiagram(parameters: Parameters): Result {
     parameters.compileError?.let { return compileErrorResult(parameters, it) }
 
-    val containers = Containers()
-    parameters.libraryPaths.forEach { containers.addLibrary(it) }
-    parameters.classPaths.forEach { containers.addLibrary(it) }
+    val containers = ContainersCache.get(parameters.libraryPaths, parameters.classPaths)
 
     val promotedJars: Set<Path> =
-        findJarsContainingClasses(parameters.libraryPaths, parameters.classesToAnalyze)
+        findJarsContainingClasses(containers, parameters.classesToAnalyze)
 
     val effectiveRoots = parameters.classPaths.toMutableSet().apply { addAll(promotedJars) }
 
@@ -144,8 +146,8 @@ object Asm {
     val uml = StringBuilder("@startuml\n")
     job.title?.let { uml.appendLine("title\n$it\nendtitle") }
     uml.appendLine("note as PLANTARCH_BUILD_ERROR")
-    uml.appendLine("  <b>Build failed</b>")
-    uml.appendLine("  The project could not be compiled, so no diagram could be generated.")
+    uml.appendLine("  ${job.buildErrorTitle}")
+    uml.appendLine("  ${job.buildErrorText}")
     if (messages.isNotEmpty()) {
       uml.appendLine("  ----")
       messages.forEach { uml.appendLine("  $it") }
@@ -165,26 +167,23 @@ object Asm {
   }
 
   private fun findJarsContainingClasses(
-      libraryPaths: Set<Path>,
+      containers: Containers,
       classesToAnalyze: Set<String>,
   ): Set<Path> {
     if (classesToAnalyze.isEmpty()) return emptySet()
-    val wanted = classesToAnalyze.map { it.replace('.', '/') + ".class" }.toSet()
     val result = mutableSetOf<Path>()
-    libraryPaths.forEach { p ->
-      if (p.toString().endsWith(".jar")) {
-        JarFile(p.toFile()).use { jar ->
-          val hasAny = jar.entries().asSequence().any { e -> e.name in wanted }
-          if (hasAny) result.add(p)
-        }
+    containers.jarPathsByContainer.forEach { (jarPath, container) ->
+      val hasAny = classesToAnalyze.any { fullname ->
+        containers.getContainerOfClass(fullname) == container
       }
+      if (hasAny) result.add(jarPath)
     }
     return result
   }
 
   fun scanClassPath(containers: Containers, roots: Set<Path>): Set<ClassDeps> {
-    val edges = linkedSetOf<Edge>()
-    roots.forEach { root ->
+    val edges = ConcurrentHashMap.newKeySet<Edge>()
+    roots.parallelStream().forEach { root ->
       when {
         Files.isDirectory(root) ->
             Files.walk(root).use { stream ->
@@ -214,7 +213,7 @@ object Asm {
   private fun collectEdges(
       containers: Containers,
       inputStream: InputStream,
-      edges: LinkedHashSet<Edge>,
+      edges: MutableSet<Edge>,
   ) =
       inputStream.use { ins ->
         ClassReader(ins).accept(ClassDependencyCollector(containers, edges), OPTIONS)
@@ -354,16 +353,16 @@ object Asm {
       if (cluster.isNotEmpty()) uml.appendLine("}")
     }
 
-    // implements
+    // extends
     edgesInDiagram
-        .filter { it.kind == DepKind.IMPLEMENTS }
+        .filter { it.kind == DepKind.EXTENDS }
         .map { "${it.from.id} -up-|> ${it.to.id}" }
         .distinct()
         .forEach { uml.appendLine(it) }
 
     // implements
     edgesInDiagram
-        .filter { it.kind == DepKind.EXTENDS }
+        .filter { it.kind == DepKind.IMPLEMENTS }
         .map { ("${it.from.id} .up.|> ${it.to.id}") }
         .distinct()
         .forEach { uml.appendLine(it) }

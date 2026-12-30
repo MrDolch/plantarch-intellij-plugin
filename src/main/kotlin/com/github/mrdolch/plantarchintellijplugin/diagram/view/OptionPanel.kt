@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.FlowLayout
@@ -36,14 +37,14 @@ class OptionPanel(
     add(
         JScrollPane(
             JPanel(GridBagLayout()).apply {
-              border = BorderFactory.createTitledBorder("Plantuml-Options")
+              border = BorderFactory.createTitledBorder(I18n.message("option.panel.title"))
 
               var row = 0
 
-              addRow(JLabel("Title"), titleField, row++)
+              addRow(JLabel(I18n.message("option.panel.label.title")), titleField, row++)
               addFullWidth(
                   JPanel(BorderLayout()).apply {
-                    border = BorderFactory.createTitledBorder("Caption")
+                    border = BorderFactory.createTitledBorder(I18n.message("option.panel.border.caption"))
                     add(JScrollPane(captionArea), BorderLayout.CENTER)
                   },
                   row++,
@@ -54,14 +55,17 @@ class OptionPanel(
               )
               addFullWidth(
                   JPanel(BorderLayout()).apply {
-                    border = BorderFactory.createTitledBorder("Marker-Classes")
+                    border =
+                        BorderFactory.createTitledBorder(
+                            I18n.message("option.panel.border.marker.classes")
+                        )
                     add(JScrollPane(markerClassesArea), BorderLayout.CENTER)
                   },
                   row++,
               )
               addFullWidth(
                   JPanel(BorderLayout()).apply {
-                    border = BorderFactory.createTitledBorder("Styles")
+                    border = BorderFactory.createTitledBorder(I18n.message("option.panel.border.styles"))
                     add(JScrollPane(stylesArea), BorderLayout.CENTER)
                   },
                   row++,

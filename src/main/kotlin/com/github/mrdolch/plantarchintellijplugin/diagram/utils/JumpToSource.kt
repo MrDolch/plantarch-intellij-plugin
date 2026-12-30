@@ -1,9 +1,11 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.utils
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.intellij.ide.util.PsiElementListCellRenderer
 import com.intellij.navigation.NavigationItem
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
@@ -18,35 +20,47 @@ import com.intellij.psi.search.PsiShortNamesCache
 
 object JumpToSource {
   fun jumpToClassInSources(project: Project, classNameOrFqn: String) {
-    // SCOPE: nur Projektinhalte (keine Libraries)
-    val scope = GlobalSearchScope.projectScope(project)
-
-    // 1) FQN? -> direkt suchen + auf Source-Datei filtern
+    // PSI/index access must happen inside a read action.
     if ('.' in classNameOrFqn) {
-      val cls = JavaPsiFacade.getInstance(project).findClass(classNameOrFqn, scope)
-      if (cls != null && elementIsInSources(project, cls)) {
+      val cls =
+          ReadAction.compute<PsiElement?, RuntimeException> {
+            val scope = GlobalSearchScope.projectScope(project)
+            JavaPsiFacade.getInstance(project)
+                .findClass(classNameOrFqn, scope)
+                ?.takeIf { elementIsInSources(project, it) }
+          }
+      if (cls != null) {
         navigateToElement(project, cls)
       } else {
-        notifyNotFound(project, "$classNameOrFqn (not in sources)")
+        notifyNotFound(project, I18n.message("jump.to.source.not.in.sources", classNameOrFqn))
       }
       return
     }
 
-    // 2) Kurzname -> Kandidaten suchen, dann auf Source-Dateien filtern
-    val all = PsiShortNamesCache.getInstance(project).getClassesByName(classNameOrFqn, scope)
-    val candidates = all.filter { elementIsInSources(project, it) }
+    val candidates =
+        ReadAction.compute<List<PsiElement>, RuntimeException> {
+          val scope = GlobalSearchScope.projectScope(project)
+          PsiShortNamesCache.getInstance(project)
+              .getClassesByName(classNameOrFqn, scope)
+              .filter { elementIsInSources(project, it) }
+        }
 
     when (candidates.size) {
-      0 -> notifyNotFound(project, "$classNameOrFqn (not in sources)")
+      0 -> notifyNotFound(project, I18n.message("jump.to.source.not.in.sources", classNameOrFqn))
       1 -> navigateToElement(project, candidates.first())
       else -> {
         val renderer =
             object : PsiElementListCellRenderer<PsiElement>() {
               override fun getElementText(element: PsiElement): String =
-                  (element as? NavigationItem)?.presentation?.presentableText ?: element.toString()
+                  ReadAction.compute<String, RuntimeException> {
+                    (element as? NavigationItem)?.presentation?.presentableText
+                        ?: element.toString()
+                  }
 
               override fun getContainerText(element: PsiElement, name: String): String? =
-                  (element as? NavigationItem)?.presentation?.locationString
+                  ReadAction.compute<String?, RuntimeException> {
+                    (element as? NavigationItem)?.presentation?.locationString
+                  }
 
               override fun getIconFlags(): Int = 0
             }
@@ -54,7 +68,7 @@ object JumpToSource {
         runCatching {
           JBPopupFactory.getInstance()
               .createPopupChooserBuilder(candidates.toList())
-              .setTitle("Jump to Source: $classNameOrFqn")
+              .setTitle(I18n.message("popup.jump.to.source.title", classNameOrFqn))
               .setRenderer(renderer)
               .setItemChosenCallback { navigateToElement(project, it) }
               .createPopup()
@@ -74,20 +88,35 @@ object JumpToSource {
   }
 
   private fun navigateToElement(project: Project, element: PsiElement) {
-    val nav = element.navigationElement
-    val vFile = nav.containingFile?.virtualFile
-    if (vFile != null) {
-      FileEditorManager.getInstance(project)
-          .openTextEditor(OpenFileDescriptor(project, vFile, nav.textOffset), true)
-    } else {
-      (nav as? Navigatable)?.navigate(true)
+    val target =
+        ReadAction.compute<NavigationTarget?, RuntimeException> {
+          val nav = element.navigationElement
+          val vFile = nav.containingFile?.virtualFile
+          if (vFile != null) NavigationTarget.File(vFile, nav.textOffset)
+          else (nav as? Navigatable)?.let { NavigationTarget.Element(it) }
+        }
+    when (target) {
+      is NavigationTarget.File ->
+          FileEditorManager.getInstance(project)
+              .openTextEditor(OpenFileDescriptor(project, target.file, target.offset), true)
+      is NavigationTarget.Element -> target.element.navigate(true)
+      null -> {}
     }
+  }
+
+  private sealed interface NavigationTarget {
+    data class File(val file: VirtualFile, val offset: Int) : NavigationTarget
+
+    data class Element(val element: Navigatable) : NavigationTarget
   }
 
   private fun notifyNotFound(project: Project, name: String) {
     NotificationGroupManager.getInstance()
         .getNotificationGroup("PlantArch")
-        .createNotification("Class not found in sources: $name", NotificationType.WARNING)
+        .createNotification(
+            I18n.message("notification.class.not.found.in.sources", name),
+            NotificationType.WARNING,
+        )
         .notify(project)
   }
 }

@@ -15,6 +15,7 @@ import java.awt.event.KeyEvent
 import java.io.File
 import java.time.Duration.ofSeconds
 import java.time.Duration.ofMinutes
+import java.util.ResourceBundle
 import javax.imageio.ImageIO
 
 /**
@@ -187,11 +188,13 @@ class PlantArchDiagramUiTest {
 
   /** Triggers the plugin action via "Find Action" (Ctrl+Shift+A). */
   private fun triggerRenderAction() {
-    step("triggering Render PlantArch Diagram") {
+    val actionText =
+        ResourceBundle.getBundle("messages.i18n").getString("action.PlantArch.ShowDiagram.text")
+    step("triggering $actionText") {
       robot.keyboard {
         hotKey(KeyEvent.VK_CONTROL, KeyEvent.VK_SHIFT, KeyEvent.VK_A)
         Thread.sleep(ofSeconds(2).toMillis())
-        enterText("Render PlantArch Diagram", 30)
+        enterText(actionText, 30)
         Thread.sleep(ofSeconds(2).toMillis())
         enter()
       }

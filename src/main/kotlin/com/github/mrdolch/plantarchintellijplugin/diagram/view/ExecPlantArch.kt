@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.Asm
 import com.github.mrdolch.plantarchintellijplugin.asm.DepKind
 import com.github.mrdolch.plantarchintellijplugin.asm.MarkerClasses
@@ -48,10 +49,11 @@ object ExecPlantArch {
 
     ProgressManager.getInstance()
         .run(
-            object : Task.Backgroundable(project, "Running analysis", false) {
+            object :
+                Task.Backgroundable(project, I18n.message("progress.running.analysis"), false) {
               override fun run(indicator: ProgressIndicator) {
                 fun finish(result: Result) {
-                  indicator.text = "Updating UI..."
+                  indicator.text = I18n.message("progress.updating.ui")
                   val plantuml =
                       result.plantUml +
                           "\n${OptionPanelState.Companion.MARKER_STARTCONFIG}\n${optionPanelState.toYaml()}\n${OptionPanelState.Companion.MARKER_ENDCONFIG}"
@@ -60,29 +62,21 @@ object ExecPlantArch {
                 }
                 try {
                   if (!skipCompile) {
-                    indicator.text = "Compiling..."
+                    indicator.text = I18n.message("progress.compiling")
                     val outcome = compileSynchronously(project)
                     if (!outcome.success) {
                       NotificationGroupManager.getInstance()
                           .getNotificationGroup("PlantArch")
                           .createNotification(
-                              "Build failed",
-                              "Project must be compiled before analysis. See the diagram.",
+                              I18n.message("notification.build.failed.title"),
+                              I18n.message("notification.build.failed.text"),
                               NotificationType.ERROR,
                           )
                           .notify(project)
-                      // Show the build errors in the diagram instead of rendering
-                      // an empty one from stale or missing classes.
-                      finish(
-                          Asm.renderDiagram(
-                              asmParameters.copy(compileError = outcome.errorMessages)
-                          )
-                      )
-                      return@run
                     }
                   }
 
-                  indicator.text = "Analyzing classes..."
+                  indicator.text = I18n.message("progress.analyzing.classes")
                   val resultPlantuml = Asm.renderDiagram(asmParameters)
 
                   finish(resultPlantuml)
@@ -148,6 +142,8 @@ object ExecPlantArch {
         librariesToHide = optionPanelState.librariesToHide.toSet(),
         markerClasses = MarkerClasses(optionPanelState.markerClasses),
         targetPumlFile = optionPanelState.targetPumlFile,
+        buildErrorTitle = I18n.message("diagram.build.error.bold"),
+        buildErrorText = I18n.message("diagram.build.error.text"),
         showLibraries = optionPanelState.showLibraries,
         plantumlInlineOptions = optionPanelState.plamtumlInlineOptions,
         dependencyTypes =

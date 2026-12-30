@@ -1,10 +1,8 @@
 package com.example.demo;
 
-/**
- * Entry point of the sample project analyzed by the PlantArch UI tests.
- * DemoApp depends on DemoService, so the rendered diagram contains at
- * least two classes and one dependency edge.
- */
+import java.util.List;
+
+/** Entry point of the sample project analyzed by the PlantArch UI tests. */
 public class DemoApp {
 
   private final DemoService service = new DemoService();
@@ -16,5 +14,11 @@ public class DemoApp {
   public void run() {
     String greeting = service.greet("World");
     System.out.println(greeting);
+    
+    // Demonstrates field access, method calls, and generics
+    List<String> names = service.getNames();
+    for (String name : names) {
+      service.process(name);
+    }
   }
 }
