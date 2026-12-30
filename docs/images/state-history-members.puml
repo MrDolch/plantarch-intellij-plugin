@@ -1,0 +1,91 @@
+@startuml
+class "StateHistory" as 5e619b5892f97bdc364683213c24fb5a<<inFocus>><<class>> {
+    + Companion {static}
+    + DEFAULT_CAPACITY {static}
+    - capacity
+    - redoStack
+    - state
+    - undoStack
+    ---
+    + StateHistory
+    + getCanRedo
+    + getCanUndo
+    + mutate
+    + redo
+    + undo
+    - StateHistory
+    - copyForHistory
+}
+class "DiagramEditor" as 2db2ccd2f7ca6d5c0b71a57bd1e7d689<<class>>
+class "OptionPanel" as 74a3b8658fa3784e40a0720cc1e4db63<<class>>
+class "PngViewerPanel" as e27256df7e05b4924d4a08c854fb8a84<<Serializable>><<class>>
+record "OptionPanelState" as 37807fb1a0eca7452ca0654673d11276<<Serializable>><<record>>
+record "Dependency" as b97127f28564cda587ac231f52edc4a8<<Serializable>><<record>>
+enum "ShowPackages" as d33945fcdb90a3daf338233b7344d5be<<enum>>
+enum "UseByMethodNames" as 48590bf33bf8f0e7f16d5caee5535dc4<<enum>>
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> 37807fb1a0eca7452ca0654673d11276
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> 5e619b5892f97bdc364683213c24fb5a
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> 74a3b8658fa3784e40a0720cc1e4db63
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 ..> e27256df7e05b4924d4a08c854fb8a84
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 .[dotted].> 48590bf33bf8f0e7f16d5caee5535dc4
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 .[dotted].> d33945fcdb90a3daf338233b7344d5be
+2db2ccd2f7ca6d5c0b71a57bd1e7d689 .[dotted].> b97127f28564cda587ac231f52edc4a8
+74a3b8658fa3784e40a0720cc1e4db63 ..> 37807fb1a0eca7452ca0654673d11276
+74a3b8658fa3784e40a0720cc1e4db63 ..> 5e619b5892f97bdc364683213c24fb5a
+37807fb1a0eca7452ca0654673d11276 ..> b97127f28564cda587ac231f52edc4a8
+37807fb1a0eca7452ca0654673d11276 .[dotted].> d33945fcdb90a3daf338233b7344d5be
+37807fb1a0eca7452ca0654673d11276 .[dotted].> 48590bf33bf8f0e7f16d5caee5535dc4
+e27256df7e05b4924d4a08c854fb8a84 ..> 37807fb1a0eca7452ca0654673d11276
+e27256df7e05b4924d4a08c854fb8a84 ..> 5e619b5892f97bdc364683213c24fb5a
+e27256df7e05b4924d4a08c854fb8a84 ..> b97127f28564cda587ac231f52edc4a8
+e27256df7e05b4924d4a08c854fb8a84 ..> 74a3b8658fa3784e40a0720cc1e4db63
+e27256df7e05b4924d4a08c854fb8a84 ..> d33945fcdb90a3daf338233b7344d5be
+e27256df7e05b4924d4a08c854fb8a84 ..> 48590bf33bf8f0e7f16d5caee5535dc4
+5e619b5892f97bdc364683213c24fb5a ..> 37807fb1a0eca7452ca0654673d11276
+5e619b5892f97bdc364683213c24fb5a ..> b97127f28564cda587ac231f52edc4a8
+5e619b5892f97bdc364683213c24fb5a .[dotted].> d33945fcdb90a3daf338233b7344d5be
+5e619b5892f97bdc364683213c24fb5a .[dotted].> 48590bf33bf8f0e7f16d5caee5535dc4
+title
+Details of StateHistory
+endtitle
+caption
+Dependencies of
+com.github.mrdolch.plantarchintellijplugin.diagram.view.StateHistory
+endcaption
+skinparam linetype polyline
+!pragma layout smetana
+<style>
+  .inFocus {
+    BackgroundColor LightYellow
+    BorderColor GoldenRod
+  }
+  .annotation {
+  }
+  .class {
+  }
+  .enum {
+    BackgroundColor AliceBlue
+    BorderColor SteelBlue
+  }
+  .record {
+    BackgroundColor Lavender
+    BorderColor Indigo
+  }
+  .interface {
+  }
+  .abstract {
+  }
+  .Serializable {
+    BackgroundColor LightCyan
+    BorderColor Teal
+  }
+</style>
+         
+hide  <<inFocus>> stereotype
+hide  <<annotation>> stereotype
+hide  <<class>> stereotype
+hide  <<enum>> stereotype
+hide  <<record>> stereotype
+hide  <<interface>> stereotype
+hide  <<abstract>> stereotype
+@enduml

@@ -1,0 +1,245 @@
+@startuml
+set namespaceSeparator ::
+class com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram<<inFocus>><<class>> {
+    ---
+    <init>
+    actionPerformed
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch<<inFocus>><<class>> {
+    INSTANCE
+    ---
+    access$compileSynchronously
+    access$writeDiagram
+    createRenderParameters
+    getPendingJob
+    isRunning
+    isWaiting
+    run
+    runAnalyzerBackgroundTask
+    runAnalyzerBackgroundTask$default
+    setPendingJob
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor<<inFocus>><<class>> {
+    Companion
+    INITIAL_PUML
+    ---
+    <init>
+    addPropertyChangeListener
+    dispose
+    getComponent
+    getFile
+    getName
+    getPreferredFocusedComponent
+    getProjectByName
+    isModified
+    isValid
+    removePropertyChangeListener
+    renderDiagram
+    setState
+    toggleEntryFromDiagram
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditorProvider<<class>>
+class com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagramKt<<class>> {
+    ---
+    access$getConfiguration
+    access$writeDiagramAndOpenEditor
+}
+class com.github.mrdolch.plantarchintellijplugin.configuration::Configuration<<class>> {
+    ---
+    getMarkerClasses
+    getPlantumlOptions
+    getShowMethodNames
+    getShowPackages
+}
+record com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState<<Serializable>><<record>> {
+    Companion
+    ---
+    createDefaultOptionPanelState
+    fromYaml
+    getClassPaths
+    getClassesInFocus
+    getClassesInFocusSelected
+    getDescription
+    getHiddenClasses
+    getHiddenClassesSelected
+    getHiddenContainers
+    getHiddenContainersSelected
+    getLibraryPaths
+    getMarkerClassesSelected
+    getModuleName
+    getPlamtumlInlineOptions
+    getProjectName
+    getShowPackages
+    getShowUseByMethodNames
+    getTargetPumlFile
+    getTitle
+    setClassesInFocusSelected
+    setDescription
+    setHiddenClasses
+    setHiddenClassesSelected
+    setHiddenContainers
+    setHiddenContainersSelected
+    setMarkerClassesSelected
+    setPlamtumlInlineOptions
+    setShowPackages
+    setShowUseByMethodNames
+    setTitle
+    toYaml
+}
+record com.github.mrdolch.plantarchintellijplugin.asm::Result<<record>> {
+    ---
+    <init>
+    getClassesInDiagram
+    getContainersInDiagram
+    getLibraryPaths
+    getPlantUml
+}
+record com.github.mrdolch.plantarchintellijplugin.asm::Parameters<<record>> {
+    ---
+    <init>
+    getCaption
+    getClassPaths
+    getClassesToAnalyze
+    getClassesToHide
+    getLibrariesToHide
+    getLibraryPaths
+    getMarkerClasses
+    getPlantumlInlineOptions
+    getShowLibraries
+    getShowPackages
+    getShowUseByMethodNames
+    getTitle
+}
+enum com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages<<enum>> {
+    FLAT
+    NONE
+    ---
+}
+enum com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames<<enum>> {
+    ARROW
+    DEFINITION
+    FOCUSED_ONLY
+    NONE
+    ---
+}
+class com.github.mrdolch.plantarchintellijplugin.asm::Asm<<class>> {
+    INSTANCE
+    ---
+    renderDiagram
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionsPanel<<JPanel>><<class>> {
+    ---
+    <init>
+    getAutoRenderDiagram
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::ClassTreePanel<<JPanel>><<class>> {
+    ---
+    <init>
+    addNewLibraryEntries
+    initClassTree
+    setAllQualifiedClassNames
+    toggleEntryFromDiagram
+}
+class com.github.mrdolch.plantarchintellijplugin.diagram.view::PngViewerPanel<<JPanel>><<Serializable>><<class>> {
+    ---
+    <init>
+    updatePanel
+}
+com.github.mrdolch.plantarchintellijplugin.asm::Parameters .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+com.github.mrdolch.plantarchintellijplugin.asm::Parameters .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.asm::Asm ..> com.github.mrdolch.plantarchintellijplugin.asm::Parameters
+com.github.mrdolch.plantarchintellijplugin.asm::Asm ..> com.github.mrdolch.plantarchintellijplugin.asm::Result
+com.github.mrdolch.plantarchintellijplugin.asm::Asm .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+com.github.mrdolch.plantarchintellijplugin.asm::Asm .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagramKt .[dotted].> com.github.mrdolch.plantarchintellijplugin.configuration::Configuration
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram ..> com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagramKt
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram .[dotted].> com.github.mrdolch.plantarchintellijplugin.configuration::Configuration
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ClassTreePanel ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ClassTreePanel ..> com.github.mrdolch.plantarchintellijplugin.asm::Result
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionsPanel .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionsPanel .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionsPanel ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::PngViewerPanel ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState ..> com.github.mrdolch.plantarchintellijplugin.configuration::Configuration
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> com.github.mrdolch.plantarchintellijplugin.asm::Result
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> com.github.mrdolch.plantarchintellijplugin.asm::Parameters
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> com.github.mrdolch.plantarchintellijplugin.asm::Asm
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditorProvider ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionPanelState
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::OptionsPanel
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::ClassTreePanel
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::PngViewerPanel
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> com.github.mrdolch.plantarchintellijplugin.asm::Result
+com.github.mrdolch.plantarchintellijplugin.configuration::Configuration .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::UseByMethodNames
+com.github.mrdolch.plantarchintellijplugin.configuration::Configuration .[dotted].> com.github.mrdolch.plantarchintellijplugin.asm::ShowPackages
+object "app-client.jar" as eee048e1769cd4d0f4e8ab05c8274ee5 {
+com.intellij.notification.Notification
+com.intellij.notification.NotificationGroup
+com.intellij.notification.NotificationGroupManager
+com.intellij.notification.NotificationType
+com.intellij.openapi.actionSystem.AnAction
+com.intellij.openapi.actionSystem.AnActionEvent
+com.intellij.openapi.editor.Editor
+com.intellij.openapi.fileEditor.FileEditor
+com.intellij.openapi.fileEditor.FileEditorManager
+com.intellij.openapi.fileEditor.FileEditorState
+com.intellij.openapi.module.ModuleUtil
+com.intellij.openapi.project.ProjectManager
+com.intellij.openapi.roots.ProjectFileIndex
+com.intellij.openapi.vfs.VfsUtil
+}
+object "util-8.jar" as 24f5cf47a74abd51590182f0b1e916c3 {
+com.intellij.openapi.Disposable
+com.intellij.openapi.application.Application
+com.intellij.openapi.application.ApplicationManager
+com.intellij.openapi.application.ModalityState
+com.intellij.openapi.application.NonBlockingReadAction
+com.intellij.openapi.application.ReadAction
+com.intellij.openapi.editor.Document
+com.intellij.openapi.module.Module
+com.intellij.openapi.progress.ProgressIndicator
+com.intellij.openapi.progress.ProgressManager
+com.intellij.openapi.progress.Task
+com.intellij.openapi.project.DumbService
+com.intellij.openapi.project.Project
+com.intellij.openapi.util.Computable
+com.intellij.openapi.util.Disposer
+com.intellij.openapi.util.UserDataHolderBase
+com.intellij.openapi.vfs.VirtualFile
+com.intellij.openapi.vfs.VirtualFileManager
+com.intellij.openapi.vfs.VirtualFileUtil
+com.intellij.psi.PsiDocumentManager
+com.intellij.psi.PsiElement
+com.intellij.psi.PsiFile
+com.intellij.psi.search.GlobalSearchScope
+com.intellij.psi.search.SearchScope
+com.intellij.util.Query
+com.intellij.util.concurrency.AppExecutorUtil
+org.jetbrains.concurrency.CancellablePromise
+}
+object "java-impl.jar" as 3f39809c8b706b2f0d168a09fea23417 {
+com.intellij.openapi.compiler.CompileContext
+com.intellij.openapi.compiler.CompileStatusNotification
+com.intellij.openapi.compiler.CompilerManager
+com.intellij.psi.PsiClass
+com.intellij.psi.PsiClassOwner
+com.intellij.psi.search.searches.AllClassesSearch
+}
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram ..> eee048e1769cd4d0f4e8ab05c8274ee5
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram ..> 24f5cf47a74abd51590182f0b1e916c3
+com.github.mrdolch.plantarchintellijplugin.app::ActionStartNewDiagram ..> 3f39809c8b706b2f0d168a09fea23417
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> 24f5cf47a74abd51590182f0b1e916c3
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> eee048e1769cd4d0f4e8ab05c8274ee5
+com.github.mrdolch.plantarchintellijplugin.diagram.view::ExecPlantArch ..> 3f39809c8b706b2f0d168a09fea23417
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> 24f5cf47a74abd51590182f0b1e916c3
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> eee048e1769cd4d0f4e8ab05c8274ee5
+com.github.mrdolch.plantarchintellijplugin.diagram.view::DiagramEditor ..> 3f39809c8b706b2f0d168a09fea23417
+
+@enduml

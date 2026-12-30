@@ -9,7 +9,7 @@ plugins {
   alias(libs.plugins.qodana) // Gradle Qodana Plugin
   alias(libs.plugins.kover) // Gradle Kover Plugin
   kotlin("plugin.serialization") version "2.4.0"
-  id("org.sonarqube") version "7.3.1.8318"
+  id("org.sonarqube") version "7.6.0.18749"
   id("checkstyle")
 }
 
@@ -34,17 +34,28 @@ repositories {
 // https://docs.gradle.org/current/userguide/platforms.html#sub:version-catalog
 dependencies {
   // Kotest Core
-  testImplementation("io.kotest:kotest-runner-junit5:6.2.1")
-  testImplementation("io.kotest:kotest-assertions-core:6.2.1")
-  testImplementation("io.kotest:kotest-framework-datatest:5.9.1")
+  testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
+  testImplementation("io.kotest:kotest-assertions-core:6.3.0")
 
-  implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0")
-  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0")
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
   implementation("com.charleskorn.kaml:kaml:0.104.0")
-  implementation("net.sourceforge.plantuml:plantuml:1.2026.6")
+  implementation("net.sourceforge.plantuml:plantuml:1.2026.10")
 
   implementation("org.ow2.asm:asm:9.10.1")
   implementation("org.ow2.asm:asm-commons:9.10.1")
+
+  // Batik ohne Xerces & xml-apis einbinden
+  implementation("org.apache.xmlgraphics:batik-transcoder:1.19") {
+    exclude(group = "xerces", module = "xercesImpl")
+    exclude(group = "xml-apis", module = "xml-apis")
+  }
+  // Required at runtime: PNGTranscoder loads its PNG write adapters
+  // (org.apache.batik.ext.awt.image.codec.*) from this module via reflection
+  implementation("org.apache.xmlgraphics:batik-codec:1.19") {
+    exclude(group = "xerces", module = "xercesImpl")
+    exclude(group = "xml-apis", module = "xml-apis")
+  }
 
   // IntelliJ Platform Gradle Plugin Dependencies Extension - read more:
   // https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
@@ -140,13 +151,45 @@ changelog {
 }
 
 // Configure Gradle Kover Plugin - read more: https://github.com/Kotlin/kotlinx-kover#configuration
-kover { reports { total { xml { onCheck = true } } } }
+kover {
+  currentProject {
+    instrumentation {
+      // The uiTest task drives a sandbox IDE via robot-server and must never
+      // run as part of `check`/`build` (see scripts/run-ui-tests.sh). Kover's
+      // artifact generation normally depends on *all* Test tasks, which would
+      // pull uiTest into `check` via the xml report's onCheck=true below.
+      // Excluding it here keeps coverage reporting for `test` intact while
+      // uiTest stays runnable explicitly (without instrumentation).
+      disabledForTestTasks.add("uiTest")
+    }
+  }
+  reports { total { xml { onCheck = true } } }
+}
 
 tasks {
   wrapper { gradleVersion = providers.gradleProperty("gradleVersion").get() }
 
   publishPlugin { dependsOn(patchChangelog) }
+
+  // The sandbox IDE (platform 2024.2) fails at startup with
+  // "Cannot init component state (GradleJvmSupportMatrix)": the downloaded
+  // Gradle-JVM compatibility data contains Java 25+, which the platform's
+  // JavaVersion parser doesn't know yet (JetBrains issue MPS-38662, fixed in
+  // newer platforms). Remove the persisted sandbox state before each run so
+  // the IDE starts with a clean default state instead.
+  matching { it.name == "runIde" || it.name == "runIdeForUiTests" }.configureEach {
+    val sandboxDir = layout.buildDirectory.dir("idea-sandbox")
+    doFirst {
+      sandboxDir.get().asFile
+        .walkTopDown()
+        .filter { it.isFile && it.name == "app-internal-state.db" && it.parentFile.name == "config" }
+        .forEach { it.delete() }
+    }
+  }
 }
+
+// Sample project opened by runIdeForUiTests and analyzed by the UI tests.
+val uiTestSampleProject = layout.projectDirectory.dir("src/uiTest/testData/plantarch-sample")
 
 intellijPlatformTesting {
   runIde {
@@ -160,11 +203,55 @@ intellijPlatformTesting {
               "-Djb.consents.confirmation.enabled=false",
           )
         }
+        // Open the sample project directly on startup (RunIdeTask extends
+        // JavaExec, so program args are forwarded to the IDE main class).
+        args(uiTestSampleProject.asFile.absolutePath)
       }
 
       plugins { robotServerPlugin() }
     }
   }
+}
+
+// --- UI tests (remote robot) -------------------------------------------------
+// The uiTest source set drives the sandbox IDE started by runIdeForUiTests.
+// It is intentionally NOT wired into `check`/`build`: the tests need a running
+// IDE with the robot-server plugin. Start everything via
+// scripts/run-ui-tests.sh, or run `runIdeForUiTests` manually and then `uiTest`.
+val uiTestSourceSet = sourceSets.create("uiTest")
+
+tasks.register<Test>("uiTest") {
+  description =
+      "Runs the remote-robot UI tests against a running IDE (start it with runIdeForUiTests or scripts/run-ui-tests.sh)."
+  group = "verification"
+  testClassesDirs = uiTestSourceSet.output.classesDirs
+  classpath = uiTestSourceSet.runtimeClasspath
+  useJUnitPlatform()
+  jvmArgs(
+      // Gson must reflect into java.lang.Throwable (ExecuteResponse.exception)
+      // to build its type adapter; the Java 17+ module system blocks that
+      // without an explicit --add-opens ("Unable to create converter ...").
+      "--add-opens=java.base/java.lang=ALL-UNNAMED",
+      "--add-opens=java.base/java.util=ALL-UNNAMED",
+  )
+  systemProperty(
+      "robotUrl",
+      providers.gradleProperty("robotUrl").getOrElse("http://127.0.0.1:8082"))
+  systemProperty(
+      "uiTest.screenshotDir",
+      layout.buildDirectory.dir("ui-test-screenshots").get().asFile.absolutePath)
+}
+
+dependencies {
+  "uiTestImplementation"("com.intellij.remoterobot:remote-robot:0.11.23")
+  "uiTestImplementation"("com.intellij.remoterobot:remote-fixtures:0.11.23")
+  // RemoteRobot's constructor default parameter references OkHttpClient, which
+  // remote-robot declares as non-transitive.
+  "uiTestImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
+  // kotlin.stdlib.default.dependency=false, so declare it explicitly for uiTest.
+  "uiTestImplementation"("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
+  "uiTestImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
+  "uiTestRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.11.4")
 }
 
 sonarqube {
@@ -173,3 +260,34 @@ sonarqube {
     property("sonar.branch.name", "main") // Setze hier den Branch-Namen
   }
 }
+
+// Doc-Bilder: rendert die Dependency-Diagramme des Plugins selbst (aus den
+// kompilierten Klassen, echte Asm.renderDiagram-Pipeline) als SVG plus
+// PUML-Quelle (ohne State-Block) nach docs/images — aktuell die beiden
+// Feature-Bilder (Libraries + Members). PNG bewusst nicht: gerastertes Text
+// ist fontabhaengig und liesse die Bilder zwischen Umgebungen altern.
+// Laeuft als Teil von `build` und explizit per `./gradlew docsImages`.
+val docsImages by tasks.registering(JavaExec::class) {
+  group = "documentation"
+  description = "Renders the plugin's own dependency diagrams into docs/images (SVG+PUML)."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set("com.github.mrdolch.plantarchintellijplugin.docs.DocsImagesGenerator")
+  val librariesFile = layout.buildDirectory.file("docs-images/libraries.txt")
+  doFirst {
+    // Externe Libraries (Compile-Classpath: Platform-Jars + Third-Party,
+    // ein Jar pro Zeile) für das Libraries-Feature-Bild.
+    librariesFile.get().asFile.parentFile.mkdirs()
+    librariesFile.get().asFile.writeText(
+        sourceSets["main"].compileClasspath.files
+            .filter { it.isFile && it.name.endsWith(".jar") }
+            .joinToString("\n"))
+  }
+  args(
+      layout.projectDirectory.dir("docs/images").asFile.absolutePath,
+      layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+      librariesFile.get().asFile.absolutePath,
+  )
+}
+
+tasks.named("build") { dependsOn(docsImages) }

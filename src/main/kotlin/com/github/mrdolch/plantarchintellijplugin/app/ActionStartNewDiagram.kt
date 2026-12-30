@@ -67,7 +67,7 @@ private fun writeDiagramAndOpenEditor(
       project,
       "Create UML Diagram",
       null,
-      Runnable {
+      {
         val parentDir =
             VfsUtil.createDirectoryIfMissing(parentPath)
                 ?: error("Cannot create/find directory: $parentPath")

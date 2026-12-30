@@ -50,15 +50,16 @@ class AsmTest :
               dependencyTypes = emptySet(),
           )
 
-      "should render UmlDiagram" {
+      "should render PumlDiagram" {
         val job = parameters()
 
-        job.libraryPaths.forEach { Containers.addLibrary(it) }
-        job.classPaths.forEach { Containers.addLibrary(it) }
+        val containers = Containers()
+        job.libraryPaths.forEach { containers.addLibrary(it) }
+        job.classPaths.forEach { containers.addLibrary(it) }
 
-        val classDeps = Asm.scanClassPath(job.classPaths)
+        val classDeps = Asm.scanClassPath(containers,job.classPaths)
 
-        val puml = Asm.toPlantUml(classDeps, job, emptySet()).plantUml
+        val puml = Asm.toPlantUml(classDeps, job, emptySet(), containers).plantUml
 
         println(puml)
         //        File(job.targetPumlFile).writer().use { it.write(puml) }

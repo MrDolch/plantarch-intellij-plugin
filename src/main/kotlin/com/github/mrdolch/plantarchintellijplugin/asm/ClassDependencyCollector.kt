@@ -4,10 +4,7 @@ import org.objectweb.asm.*
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
 
-val containers: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
-private val enumOwners = mutableSetOf<String>()
-
-class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
+class ClassDependencyCollector(private val containers: Containers, private val edgesOut: MutableSet<Edge>) :
     ClassVisitor(Opcodes.ASM9) {
 
   private lateinit var owner: Klasse
@@ -33,7 +30,7 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
     hasAnyComponentN = false
 
     if ((access and Opcodes.ACC_ENUM) != 0 || superName == "java/lang/Enum") {
-      enumOwners += name
+      containers.markEnumOwner(name)
     }
     if (superName != null && superName != "java/lang/Object") {
       edgesOut += Edge(owner, toKlasse(superName), DepKind.EXTENDS, "")
@@ -72,7 +69,12 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
       signature: String?,
       value: Any?,
   ): FieldVisitor {
-    if ((access and Opcodes.ACC_PUBLIC) != 0) owner.fields += name
+    // Auch nicht-öffentliche Members speichern (mit UML-Notation).
+    // Hinweis: ACC_BRIDGE (0x40) wird hier bewusst NICHT gefiltert – dieselbe
+    // Bitmaske bedeutet bei Feldern ACC_VOLATILE.
+    if ((access and Opcodes.ACC_SYNTHETIC) == 0) {
+      owner.fields += "${memberVisibility(access)}$name${memberAnnotations(access)}"
+    }
     addTypeEdge(owner, Type.getType(descriptor), DepKind.FIELD_TYPE, edgesOut)
     signature?.let { SignatureReader(it).acceptType(genericTypeCollector(owner, edgesOut)) }
     return object : FieldVisitor(Opcodes.ASM9) {}
@@ -94,11 +96,20 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
       }
     }
 
+    // Auch nicht-öffentliche Members speichern (mit Modifikator-Präfix);
+    // synthetische und Bridge-Methoden aussortieren.
+    val isGenerated = (access and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_BRIDGE)) != 0
     if (
-        (access and Opcodes.ACC_PUBLIC) != 0 &&
-            !isIgnoredDeclaredMethod(owner.fullname.replace('.', '/'), name, descriptor)
+        !isGenerated && !isIgnoredDeclaredMethod(owner.fullname.replace('.', '/'), name, descriptor)
     ) {
-      owner.methods += name
+      // <clinit> ist kein Member; Konstruktoren heißen im Diagramm wie die Klasse
+      val displayName =
+          when (name) {
+            "<clinit>" -> null
+            "<init>" -> owner.simplename
+            else -> name
+          }
+      displayName?.let { owner.methods += "${memberVisibility(access)}$it${memberAnnotations(access)}" }
     }
     addMethodDescEdges(owner, descriptor, edgesOut)
     signature?.let { SignatureReader(it).accept(genericTypeCollector(owner, edgesOut)) }
@@ -121,7 +132,7 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
           desc: String,
           itf: Boolean,
       ) {
-        if (!isIgnoredCall(owner2, name, desc, itf, opcode)) {
+        if (!isIgnoredCall(owner2, name, desc, opcode)) {
           edgesOut += Edge(owner, toKlasse(owner2), DepKind.METHOD_CALL, name)
         }
         addMethodDescEdges(owner, desc, edgesOut)
@@ -138,11 +149,13 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
           vararg bsmArgs: Any,
       ) {
         addMethodDescEdges(owner, desc, edgesOut)
-        edgesOut += Edge(owner, toKlasse(bsm.owner), DepKind.METHOD_CALL, name)
         bsmArgs.forEach {
           when (it) {
             is Type -> addTypeEdge(owner, it, DepKind.INSN_TYPE, edgesOut)
-            is Handle -> edgesOut += Edge(owner, toKlasse(it.owner), DepKind.METHOD_CALL, name)
+            is Handle ->
+                if (it.name != name) {
+                  edgesOut += Edge(owner, toKlasse(it.owner), DepKind.METHOD_CALL, it.name)
+                }
           }
         }
       }
@@ -170,7 +183,7 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
           (name == "equals" && desc == "(Ljava/lang/Object;)Z")
 
   private fun isEnumSynthetic(ownerInternal: String, name: String, desc: String): Boolean {
-    if (ownerInternal !in enumOwners) return false
+    if (!containers.isEnumOwner(ownerInternal)) return false
     // Klassische JVM-Enum-Helpers
     if (name == "values" && desc.startsWith("()[L")) return true
     if (name == "valueOf" && desc.startsWith("(Ljava/lang/String;)")) return true
@@ -189,7 +202,6 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
       ownerInternal: String,
       name: String,
       desc: String,
-      itf: Boolean,
       opcode: Int,
   ): Boolean {
     // 1) Object-Basics (auch wenn über Interface-Typ aufgerufen)
@@ -213,10 +225,8 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
   private fun toKlasse(internal: String, access: Int = 0): Klasse {
     val fullname = internal.replace('/', '.').substringBefore("$")
     val klassenart = toKlassenart(access)
-    val container = Containers.getContainerOfClass(fullname)
-    return containers
-        .computeIfAbsent(container) { mutableMapOf() }
-        .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
+    val container = containers.getContainerOfClass(fullname)
+    return containers.getOrCreateKlasse(container, fullname, klassenart)
         .apply { if (access > 0 && !internal.contains("$")) this.klassenart = klassenart }
   }
 
@@ -228,6 +238,32 @@ class ClassDependencyCollector(private val edgesOut: MutableSet<Edge>) :
         (access and Opcodes.ACC_RECORD) != 0 -> Klassenart.RECORD
         (access and Opcodes.ACC_ABSTRACT) != 0 -> Klassenart.ABSTRACT_CLASS
         else -> Klassenart.CLASS
+      }
+
+  /**
+   * UML-Sichtbarkeitsmarker: + public, - private, # protected, ~ package-private.
+   * Hinweis: PlantUML konsumiert die Marker in der Source, rendert sie in der
+   * Grafik aber nicht (verifiziert gegen PlantUML 1.2025.4) – sie machen den
+   * .puml-Quelltext UML-konform.
+   */
+  private fun memberVisibility(access: Int): String =
+      when {
+        (access and Opcodes.ACC_PUBLIC) != 0 -> "+ "
+        (access and Opcodes.ACC_PRIVATE) != 0 -> "- "
+        (access and Opcodes.ACC_PROTECTED) != 0 -> "# "
+        else -> "~ "
+      }
+
+  /**
+   * UML-Annotationen, die PlantUML visuell umsetzt: {static} unterstrichen,
+   * {abstract} kursiv. Modifikatoren ohne UML-Notation (final, transient,
+   * volatile, synchronized, native, strictfp) werden bewusst weggelassen –
+   * {final} würde z. B. als Klartext gerendert.
+   */
+  private fun memberAnnotations(access: Int): String =
+      buildString {
+        if ((access and Opcodes.ACC_STATIC) != 0) append(" {static}")
+        if ((access and Opcodes.ACC_ABSTRACT) != 0) append(" {abstract}")
       }
 
   private fun addTypeEdge(

@@ -2,5 +2,22 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 4am on monday"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Bundle all Gradle minor and patch updates into a single PR",
+      "matchManagers": ["gradle"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "gradle (minor+patch)"
+    },
+    {
+      "description": "Bundle all GitHub Actions minor and patch updates into a single PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions (minor+patch)"
+    }
   ]
 }

@@ -24,6 +24,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Serializable
+import java.io.StringReader
 import java.nio.charset.StandardCharsets
 import javax.imageio.ImageIO
 import javax.swing.ButtonGroup
@@ -35,22 +36,27 @@ import javax.swing.JPanel
 import javax.swing.JPopupMenu
 import javax.swing.JRadioButtonMenuItem
 import javax.swing.JTextField
-import kotlin.math.max
 import kotlin.reflect.KMutableProperty1
 import net.sourceforge.plantuml.FileFormat
 import net.sourceforge.plantuml.FileFormatOption
 import net.sourceforge.plantuml.SourceStringReader
+import org.apache.batik.transcoder.TranscoderInput
+import org.apache.batik.transcoder.TranscoderOutput
+import org.apache.batik.transcoder.image.PNGTranscoder
 
 class PngViewerPanel(
     puml: String,
     val project: Project,
     val optionPanel: OptionPanel,
+    private val history: StateHistory,
+    val onUndo: () -> Unit,
+    val onRedo: () -> Unit,
     val onChange: () -> Unit,
 ) : JPanel(), Serializable {
   private lateinit var image: BufferedImage
   lateinit var svg: String
   lateinit var puml: String
-  private lateinit var classNameBounds: Map<String, Rectangle>
+  private var svgClassBoxes: List<SvgClassBox> = emptyList()
   private var titleBounds: Rectangle? = null
   private var captionBounds: Rectangle? = null
   private var optionPanelState = optionPanel.optionPanelState
@@ -62,7 +68,7 @@ class PngViewerPanel(
     addMouseMotionListener(
         object : MouseMotionAdapter() {
           override fun mouseMoved(e: MouseEvent) {
-            val overClass = classNameBounds.values.any { it.contains(e.point) }
+            val overClass = svgClassBoxes.any { it.rect.contains(e.point) }
             cursor =
                 if (overClass) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                 else Cursor.getDefaultCursor()
@@ -72,22 +78,32 @@ class PngViewerPanel(
     addMouseListener(
         object : MouseAdapter() {
           override fun mouseClicked(e: MouseEvent) {
-            classNameBounds
-                .filter { it.value.contains(e.point) }
-                .forEach { (simplename, _) ->
+            svgClassBoxes
+                .firstOrNull { it.rect.contains(e.point) }
+                ?.let { box ->
+                  val simplename = box.text
                   if (simplename.endsWith(".jar")) {
                     if (optionPanelState.librariesDiscovered.contains(simplename))
-                        if (optionPanelState.librariesToHide.add(simplename)) onChange()
+                        if (history.mutate { optionPanelState.librariesToHide.add(simplename) })
+                            onChange()
                   } else {
-                    optionPanelState.classesInDiagram
-                        .filter { it.substringAfterLast(".", it) == simplename }
-                        .forEach { classname ->
-                          if (
-                              optionPanelState.classesToAnalyze.remove(classname) ||
-                                  optionPanelState.classesToAnalyze.add(classname)
-                          )
-                              onChange()
+                    val resolved =
+                        resolveSvgClassBox(box, optionPanelState.classesInDiagram, puml)
+                    val matching =
+                        if (resolved != null) listOf(resolved)
+                        else
+                            optionPanelState.classesInDiagram.filter {
+                              it.substringAfterLast(".", it) == simplename
+                            }
+                    if (
+                        history.mutate {
+                          matching.forEach { classname ->
+                            optionPanelState.classesToAnalyze.remove(classname) ||
+                                optionPanelState.classesToAnalyze.add(classname)
+                          }
                         }
+                    )
+                        onChange()
                   }
                 }
           }
@@ -107,10 +123,9 @@ class PngViewerPanel(
           )
           .notify(project)
     }
-    setPlantumlLimitSize()
-    image = renderPng(puml)
+    image = renderPngFromSvg(svg)
     preferredSize = Dimension(image.width, image.height)
-    classNameBounds = collectSvgClassBoxes(svg).associate { it.asEntry() }
+    svgClassBoxes = collectSvgClassBoxes(svg)
     val collectSvgTitleAndCaption = collectSvgTitleAndCaption(svg)
     titleBounds =
         collectSvgTitleAndCaption
@@ -126,24 +141,19 @@ class PngViewerPanel(
     updateUI()
   }
 
-  private fun setPlantumlLimitSize() {
-    val minWidth =
-        Regex("""<svg[^>]*\bwidth\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?["']""")
-            .find(svg)
-            ?.groupValues
-            ?.get(1)
-            ?.toInt() ?: 4096
-    val minHeight =
-        Regex("""<svg[^>]*\bheight\s*=\s*["']\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?["']""")
-            .find(svg)
-            ?.groupValues
-            ?.get(1)
-            ?.toInt() ?: 4096
-    System.setProperty("PLANTUML_LIMIT_SIZE", (32 + max(minWidth, minHeight)).toString())
-  }
+  fun renderPngFromSvg(svg: String): BufferedImage {
+    val transcoder = PNGTranscoder().apply {
+      addTranscodingHint(PNGTranscoder.KEY_BACKGROUND_COLOR, Color.WHITE)
+    }
 
-  fun renderPng(puml: String): BufferedImage =
-      ImageIO.read(renderDiagram(puml, FileFormat.PNG).inputStream())
+    val input = TranscoderInput(StringReader(svg))
+    val outStream = ByteArrayOutputStream()
+    val output = TranscoderOutput(outStream)
+
+    transcoder.transcode(input, output)
+    outStream.flush()
+    return ImageIO.read(ByteArrayInputStream(outStream.toByteArray()))
+  }
 
   fun renderSvg(puml: String): String = String(renderDiagram(puml, FileFormat.SVG))
 
@@ -163,8 +173,7 @@ class PngViewerPanel(
         object : MouseAdapter() {
           private fun maybeShowPopup(e: MouseEvent) {
             if (!e.isPopupTrigger) return
-            val classUnderMouse =
-                classNameBounds.entries.firstOrNull { it.value.contains(e.point) }?.key
+            val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) }
             val titleUnderMouse = titleBounds?.contains(e.point) ?: false
             val captionUnderMouse = captionBounds?.contains(e.point) ?: false
             val popup =
@@ -187,9 +196,17 @@ class PngViewerPanel(
                         onChange()
                       }
 
-                  classUnderMouse == null -> buildGeneralPopup()
-                  classUnderMouse.endsWith(".jar") -> buildLibraryPopup(classUnderMouse)
-                  else -> buildClassPopup(classUnderMouse)
+                  box == null -> buildGeneralPopup()
+                  box.text.endsWith(".jar") -> buildLibraryPopup(box.text)
+                  else ->
+                      buildClassPopup(
+                          resolveSvgClassBox(
+                              box,
+                              optionPanelState.classesInDiagram,
+                              puml,
+                          )
+                              ?: box.text
+                      )
                 }
             popup.show(e.component, e.x, e.y)
           }
@@ -203,6 +220,19 @@ class PngViewerPanel(
 
   private fun buildGeneralPopup(): JPopupMenu =
       JPopupMenu().apply {
+        add(
+            JMenuItem("Undo").apply {
+              isEnabled = history.canUndo
+              addActionListener { onUndo() }
+            }
+        )
+        add(
+            JMenuItem("Redo").apply {
+              isEnabled = history.canRedo
+              addActionListener { onRedo() }
+            }
+        )
+        addSeparator()
         add(
             JMenuItem("Copy PNG Image").apply {
               addActionListener {
@@ -235,8 +265,7 @@ class PngViewerPanel(
                     JRadioButtonMenuItem(value.name).apply {
                       isSelected = (value == optionPanelState.showPackages)
                       addActionListener {
-                        optionPanelState.showPackages = value
-                        onChange()
+                        if (history.mutate { optionPanelState.showPackages = value }) onChange()
                       }
                     }
                 group.add(item)
@@ -252,8 +281,8 @@ class PngViewerPanel(
                     JRadioButtonMenuItem(value.name).apply {
                       isSelected = (value == optionPanelState.showUseByMethodNames)
                       addActionListener {
-                        optionPanelState.showUseByMethodNames = value
-                        onChange()
+                        if (history.mutate { optionPanelState.showUseByMethodNames = value })
+                            onChange()
                       }
                     }
                 group.add(item)
@@ -286,7 +315,10 @@ class PngViewerPanel(
                     add(
                         JMenuItem(className).apply {
                           addActionListener {
-                            if (optionPanelState.classesToHide.remove(className)) onChange()
+                            if (
+                                history.mutate { optionPanelState.classesToHide.remove(className) }
+                            )
+                                onChange()
                           }
                         }
                     )
@@ -300,7 +332,10 @@ class PngViewerPanel(
                     add(
                         JMenuItem(libName).apply {
                           addActionListener {
-                            if (optionPanelState.librariesToHide.remove(libName)) onChange()
+                            if (
+                                history.mutate { optionPanelState.librariesToHide.remove(libName) }
+                            )
+                                onChange()
                           }
                         }
                     )
@@ -311,8 +346,7 @@ class PngViewerPanel(
             add(
                 JMenuItem("Show Libraries").apply {
                   addActionListener {
-                    optionPanelState.showLibraries = true
-                    onChange()
+                    if (history.mutate { optionPanelState.showLibraries = true }) onChange()
                   }
                 }
             )
@@ -321,7 +355,8 @@ class PngViewerPanel(
             JMenuItem("Add Class from Project").apply {
               addActionListener {
                 ProjectClassChooser.openProjectClassDialog(project)?.let { classname ->
-                  if (optionPanelState.classesToAnalyze.add(classname)) onChange()
+                  if (history.mutate { optionPanelState.classesToAnalyze.add(classname) })
+                      onChange()
                 }
               }
             }
@@ -341,8 +376,7 @@ class PngViewerPanel(
               JCheckBoxMenuItem(label, prop.get(target)).apply {
                 addItemListener { e ->
                   val selected = (e.stateChange == ItemEvent.SELECTED)
-                  prop.set(target, selected)
-                  onChange()
+                  if (history.mutate { prop.set(target, selected) }) onChange()
                 }
               }
           add(item)
@@ -407,10 +441,14 @@ class PngViewerPanel(
         add(
             JMenuItem("Focus Class").apply {
               addActionListener {
-                optionPanelState.classesToAnalyze.clear()
-                optionPanelState.classesToAnalyze.add(className)
-                optionPanelState.classesToHide.remove(className)
-                onChange()
+                if (
+                    history.mutate {
+                      optionPanelState.classesToAnalyze.clear()
+                      optionPanelState.classesToAnalyze.add(className)
+                      optionPanelState.classesToHide.remove(className)
+                    }
+                )
+                    onChange()
               }
             }
         )
@@ -423,7 +461,9 @@ class PngViewerPanel(
         addSeparator()
         add(
             JMenuItem("Make to Marker").apply {
-              addActionListener { if (optionPanelState.markerClasses.add(className)) onChange() }
+              addActionListener {
+                if (history.mutate { optionPanelState.markerClasses.add(className) }) onChange()
+              }
             }
         )
         add(
@@ -431,13 +471,17 @@ class PngViewerPanel(
               addActionListener {
                 val toHide =
                     optionPanelState.classesInDiagram
-                        .filter { it.substringAfterLast('.', it) == className }
+                        .filter { it == className || it.substringAfterLast('.', it) == className }
                         .filter { !optionPanelState.classesToHide.contains(it) }
                 // TODO: Chooser einbauen
                 if (toHide.isNotEmpty()) {
-                  optionPanelState.classesToAnalyze.removeAll(toHide)
-                  optionPanelState.classesToHide.addAll(toHide)
-                  onChange()
+                  if (
+                      history.mutate {
+                        optionPanelState.classesToAnalyze.removeAll(toHide)
+                        optionPanelState.classesToHide.addAll(toHide)
+                      }
+                  )
+                      onChange()
                 }
               }
             }
@@ -449,7 +493,8 @@ class PngViewerPanel(
         add(
             JMenuItem("Hide Library").apply {
               addActionListener {
-                if (optionPanelState.librariesToHide.add(libraryName)) onChange()
+                if (history.mutate { optionPanelState.librariesToHide.add(libraryName) })
+                    onChange()
               }
             }
         )

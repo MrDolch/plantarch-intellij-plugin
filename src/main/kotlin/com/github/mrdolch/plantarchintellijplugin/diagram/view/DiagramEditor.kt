@@ -29,10 +29,14 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
 
   private val panel: JPanel
   private val optionPanelState: OptionPanelState
+  private lateinit var history: StateHistory
   private val optionPanel: OptionPanel
   private val pngViewerPanel: PngViewerPanel
   private val disposable = Disposer.newDisposable()
   private val project: Project
+  private val undoButton = JButton("Undo")
+  private val redoButton = JButton("Redo")
+  private var syncingUi = false
 
   private val showMethodNamesDropdown: ComboBox<UseByMethodNames>
   private val showPackagesDropdown: ComboBox<ShowPackages>
@@ -42,7 +46,8 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
     val diagramContent = String(diagramFile.contentsToByteArray())
     optionPanelState = getOptionPanelState(diagramContent)
     project = getProjectByName(optionPanelState.projectName)
-    optionPanel = OptionPanel(optionPanelState) { renderDiagram(true) }
+    history = StateHistory(optionPanelState)
+    optionPanel = OptionPanel(optionPanelState, history) { renderDiagram(true) }
 
     val autoRender = JCheckBox("Auto Render", true)
     fun onChange() {
@@ -50,7 +55,6 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
     }
     val compileNowButton =
         JButton("Clear Cache").apply { addActionListener {
-          Containers.clear()
           renderDiagram(false) }
         }
     val renderNowButton = JButton("Render now").apply { addActionListener { onChange() } }
@@ -59,28 +63,41 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
         ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
           selectedItem = optionPanelState.showUseByMethodNames
           addItemListener {
-            optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
-            onChange()
+            if (syncingUi) return@addItemListener
+            if (
+                history.mutate {
+                  optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
+                }
+            )
+                onChange()
           }
         }
     showPackagesDropdown =
         ComboBox(ShowPackages.entries.toTypedArray()).apply {
           selectedItem = optionPanelState.showPackages
           addItemListener {
-            optionPanelState.showPackages = selectedItem as ShowPackages
-            onChange()
+            if (syncingUi) return@addItemListener
+            if (history.mutate { optionPanelState.showPackages = selectedItem as ShowPackages })
+                onChange()
           }
         }
     showLibraries =
         JCheckBox("Show Libraries", optionPanelState.showLibraries).apply {
           addActionListener {
-            optionPanelState.showLibraries = isSelected
-            onChange()
+            if (syncingUi) return@addActionListener
+            if (history.mutate { optionPanelState.showLibraries = isSelected }) onChange()
           }
         }
 
     pngViewerPanel =
-        PngViewerPanel(diagramFile.readText(), project, optionPanel) { renderDiagram(true) }
+        PngViewerPanel(
+            diagramFile.readText(),
+            project,
+            optionPanel,
+            history,
+            { undo() },
+            { redo() },
+        ) { renderDiagram(true) }
 
     if (diagramContent.startsWith(INITIAL_PUML)) {
       renderDiagram(false)
@@ -109,6 +126,18 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
                         )
                         add(compileNowButton)
                         add(renderNowButton)
+                        add(
+                            undoButton.apply {
+                              isEnabled = history.canUndo
+                              addActionListener { undo() }
+                            }
+                        )
+                        add(
+                            redoButton.apply {
+                              isEnabled = history.canRedo
+                              addActionListener { redo() }
+                            }
+                        )
                         add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
                         add(JLabel("Show methods:"))
                         add(showMethodNamesDropdown)
@@ -146,9 +175,11 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
   fun renderDiagram(isUpdate: Boolean) {
     if (isUpdate) {
       // collect States from Panels
-      optionPanelState.title = optionPanel.titleField.text
-      optionPanelState.description = optionPanel.captionArea.text
-      optionPanelState.plamtumlInlineOptions = optionPanel.stylesArea.text
+      history.mutate {
+        optionPanelState.title = optionPanel.titleField.text
+        optionPanelState.description = optionPanel.captionArea.text
+        optionPanelState.plamtumlInlineOptions = optionPanel.stylesArea.text
+      }
     }
     ExecPlantArch.runAnalyzerBackgroundTask(project, optionPanelState, isUpdate) { result ->
       runOnEdt {
@@ -161,10 +192,66 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
         }
         showPackagesDropdown.selectedItem = optionPanelState.showPackages
         showMethodNamesDropdown.selectedItem = optionPanelState.showUseByMethodNames
+        updateUndoRedoButtons()
 
         pngViewerPanel.updatePanel(result.plantUml)
       }
     }
+  }
+
+  fun undo() {
+    val restored = history.undo() ?: return
+    applyState(restored)
+  }
+
+  fun redo() {
+    val restored = history.redo() ?: return
+    applyState(restored)
+  }
+
+  private fun applyState(restored: OptionPanelState) {
+    syncingUi = true
+    try {
+      with(optionPanelState) {
+        title = restored.title
+        description = restored.description
+        plamtumlInlineOptions = restored.plamtumlInlineOptions
+        showPackages = restored.showPackages
+        showUseByMethodNames = restored.showUseByMethodNames
+        showLibraries = restored.showLibraries
+        showDependencies = restored.showDependencies
+        classesToAnalyze.clear()
+        classesToAnalyze.addAll(restored.classesToAnalyze)
+        classesToHide.clear()
+        classesToHide.addAll(restored.classesToHide)
+        librariesToHide.clear()
+        librariesToHide.addAll(restored.librariesToHide)
+        markerClasses.clear()
+        markerClasses.addAll(restored.markerClasses)
+        // classesInDiagram und librariesDiscovered sind Render-Ergebnisse
+        // und bleiben auf dem aktuellen Stand
+      }
+      syncUiFromState()
+    } finally {
+      syncingUi = false
+    }
+    renderDiagram(true)
+    updateUndoRedoButtons()
+  }
+
+  private fun syncUiFromState() {
+    showMethodNamesDropdown.selectedItem = optionPanelState.showUseByMethodNames
+    showPackagesDropdown.selectedItem = optionPanelState.showPackages
+    showLibraries.isSelected = optionPanelState.showLibraries
+    optionPanel.titleField.text = optionPanelState.title
+    optionPanel.captionArea.text = optionPanelState.description
+    optionPanel.stylesArea.text = optionPanelState.plamtumlInlineOptions
+    optionPanel.markerClassesArea.text = optionPanelState.markerClasses.joinToString("\n")
+  }
+
+  private fun updateUndoRedoButtons() {
+    undoButton.isEnabled = history.canUndo
+    redoButton.isEnabled = history.canRedo
   }
 
   override fun getComponent(): JComponent = panel

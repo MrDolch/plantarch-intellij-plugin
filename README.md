@@ -4,17 +4,26 @@
 [![Version](https://img.shields.io/jetbrains/plugin/v/27601.svg)](https://plugins.jetbrains.com/plugin/27601)
 [![Downloads](https://img.shields.io/jetbrains/plugin/d/27601.svg)](https://plugins.jetbrains.com/plugin/27601)
 
+![Example PlantArch diagram](docs/images/action-start-new-diagram-libraries.svg)
+
 <!-- Plugin description -->
-Adds support for the <strong>PlantArch</strong> framework in IntelliJ IDEA.
-This plugin allows you to generate a clear and interactive architectural overview of your Java project within seconds.
+PlantArch brings clear, interactive PlantUML architecture diagrams to IntelliJ IDEA.
+
+It analyzes the compiled bytecode of your Java project with ASM — no source parsing, no external tools — and renders a live class-dependency diagram right inside the IDE.
 
 Key features:
 <ul>
-  <li>Instant architecture visualization based on the currently opened project</li>
-  <li>Seamless integration with external analysis tools and PlantUML rendering</li>
-  <li>Live diagram updates directly within the IDE</li>
+  <li>Instant architecture overview: focus any class and see how it connects to the rest of the project</li>
+  <li>Interactive diagrams: focus, hide, and reveal classes and libraries via context menus</li>
+  <li>Filter dependency types (inheritance, calls, fields, annotations) and toggle package/method detail</li>
+  <li>Marker patterns (`Prefix*`, `*Suffix`) auto-stereotype DTOs, repositories, and other convention-based classes</li>
+  <li>Optionally include libraries and JARs in the diagram with a single toggle</li>
 </ul>
 <!-- Plugin description end -->
+
+## Getting started
+
+See the [Getting Started guide](docs/getting-started.md) for a walkthrough of creating and working with diagrams.
 
 ## Installation
 

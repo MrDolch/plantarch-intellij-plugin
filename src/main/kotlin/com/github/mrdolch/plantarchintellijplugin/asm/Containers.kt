@@ -15,15 +15,32 @@ data class Container(val name: String, val id: String = name.toMd5())
 fun String.toMd5(): String =
     MessageDigest.getInstance("MD5").digest(toByteArray()).joinToString("") { "%02x".format(it) }
 
-object Containers {
-  val UNKNOWN: Container = Container("unknown")
+class Containers {
+  companion object {
+    val UNKNOWN: Container = Container("unknown")
+  }
+
   private val nameZuContainer = mutableMapOf<String, Container>()
   private val klassenZuContainer: MutableMap<String, Container> = mutableMapOf()
+  private val containerToKlasse: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
+  private val enumOwners = mutableSetOf<String>()
 
   fun getContainers() = nameZuContainer.values.toSet()
 
   fun getJarContainers() = getContainers().filter { it.name.endsWith(".jar") }
-  fun getContainerOfClass(fullname:String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
+
+  fun getContainerOfClass(fullname: String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
+
+  fun getOrCreateKlasse(container: Container, fullname: String, klassenart: Klassenart): Klasse =
+      containerToKlasse
+          .computeIfAbsent(container) { mutableMapOf() }
+          .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
+
+  fun markEnumOwner(internalName: String) {
+    enumOwners += internalName
+  }
+
+  fun isEnumOwner(internalName: String): Boolean = internalName in enumOwners
 
   fun addLibrary(path: Path) {
     val name =
@@ -43,6 +60,7 @@ object Containers {
       Files.walk(path).use { stream ->
         stream
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { clazz ->
               val rel = path.relativize(clazz).toString()
               rel.removeSuffix(".class") // Klasse ohne Endung
@@ -83,6 +101,7 @@ object Containers {
       return Files.walk(base).use { paths ->
         paths
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { base.relativize(it).toString().removeSuffix(".class").replace('/', '.') }
             .filter { it != "module-info" }
             .toList()
@@ -100,10 +119,5 @@ object Containers {
           .filter { it != "module-info" }
           .toList()
     }
-  }
-
-  fun clear() {
-    nameZuContainer.clear()
-    klassenZuContainer.clear()
   }
 }
