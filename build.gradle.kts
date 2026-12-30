@@ -1,5 +1,9 @@
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
+import org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask
 
 plugins {
   id("java") // Java support
@@ -8,7 +12,7 @@ plugins {
   alias(libs.plugins.changelog) // Gradle Changelog Plugin
   alias(libs.plugins.qodana) // Gradle Qodana Plugin
   alias(libs.plugins.kover) // Gradle Kover Plugin
-  kotlin("plugin.serialization") version "2.4.0"
+  kotlin("plugin.serialization") version libs.versions.kotlin.get()
   id("org.sonarqube") version "7.6.0.18749"
   id("checkstyle")
 }
@@ -177,13 +181,15 @@ tasks {
   // JavaVersion parser doesn't know yet (JetBrains issue MPS-38662, fixed in
   // newer platforms). Remove the persisted sandbox state before each run so
   // the IDE starts with a clean default state instead.
-  matching { it.name == "runIde" || it.name == "runIdeForUiTests" }.configureEach {
+  matching { it.name == "runIde" || it.name == "runIdeForUiTests" || it.name == "runIdeForUiTestsDe" }.configureEach {
     val sandboxDir = layout.buildDirectory.dir("idea-sandbox")
     doFirst {
+      // Delete the entire config directory to ensure no stale state persists.
+      // The IDE will recreate it with fresh defaults on startup.
       sandboxDir.get().asFile
         .walkTopDown()
-        .filter { it.isFile && it.name == "app-internal-state.db" && it.parentFile.name == "config" }
-        .forEach { it.delete() }
+        .filter { it.isDirectory && it.name.startsWith("config") }
+        .forEach { it.deleteRecursively() }
     }
   }
 }
@@ -193,9 +199,10 @@ val uiTestSampleProject = layout.projectDirectory.dir("src/uiTest/testData/plant
 
 intellijPlatformTesting {
   runIde {
-    register("runIdeForUiTests") {
-      task {
-        jvmArgumentProviders += CommandLineArgumentProvider {
+    // Robot-server port + privacy/consent auto-accept, shared by both sandbox
+    // variants (fresh instance per task — argument providers are not shared).
+    fun sandboxIdeJvmArgs() =
+        CommandLineArgumentProvider {
           listOf(
               "-Drobot-server.port=8082",
               "-Dide.mac.message.dialogs.as.sheets=false",
@@ -203,6 +210,10 @@ intellijPlatformTesting {
               "-Djb.consents.confirmation.enabled=false",
           )
         }
+
+    register("runIdeForUiTests") {
+      task {
+        jvmArgumentProviders += sandboxIdeJvmArgs()
         // Open the sample project directly on startup (RunIdeTask extends
         // JavaExec, so program args are forwarded to the IDE main class).
         args(uiTestSampleProject.asFile.absolutePath)
@@ -210,8 +221,102 @@ intellijPlatformTesting {
 
       plugins { robotServerPlugin() }
     }
+
+    // German-locale variant for manual i18n checks. As a registered runIde
+    // task it gets its own isolated sandbox (config/plugins/system/log dirs
+    // suffixed _runIdeForUiTestsDe), so the DE stub and selectedLocale=de
+    // never leak into the sandbox the robot UI tests use — those expect
+    // English action texts. See enableDeLocaleForUiTests below.
+    register("runIdeForUiTestsDe") {
+      task {
+        jvmArgumentProviders += sandboxIdeJvmArgs()
+        args(uiTestSampleProject.asFile.absolutePath)
+      }
+
+      plugins { robotServerPlugin() }
+    }
   }
 }
+
+// IDEA Community ships no German language pack, so "Deutsch" never appears in
+// the Language & Region settings and DynamicBundle — hence all plugin i18n
+// strings, including the action texts resolved via the action.<id>.text
+// convention from <resource-bundle> — stays on English. `runIdeForUiTestsDe`
+// therefore starts an isolated sandbox IDE with a minimal languageBundle stub
+// and selectedLocale=de preinstalled (enableDeLocaleForUiTests below). The
+// sandbox directories are read from the RunIdeTask itself
+// (sandboxPluginsDirectory/sandboxConfigDirectory), so this keeps working when
+// IPGP moves the sandbox root — it did in 2.20: build/idea-sandbox became
+// .intellijPlatform/sandbox/<project>/<product>/ with per-task suffixes.
+val enableDeLocaleForUiTests by tasks.registering {
+  group = "intellij platform"
+  description =
+      "Installs a German languageBundle stub and selects locale 'de' in the runIdeForUiTestsDe sandbox."
+  dependsOn("prepareSandbox_runIdeForUiTestsDe")
+  val deRunIde = tasks.named("runIdeForUiTestsDe", RunIdeTask::class)
+  doLast {
+    val runTask = deRunIde.get()
+    val pluginsDir = runTask.sandboxPluginsDirectory.get().asFile
+    val configDir = runTask.sandboxConfigDirectory.get().asFile
+    logger.lifecycle("DE sandbox plugins: $pluginsDir")
+    logger.lifecycle("DE sandbox config:  $configDir")
+    // 1) languageBundle stub: LocalizationUtil.getLocale() silently falls
+    //    back to English when no plugin registers a languageBundle EP for the
+    //    selected locale, so selectedLocale=de alone would not stick.
+    val stubJar = File(pluginsDir, "localization-de-stub/lib/localization-de-stub.jar")
+    stubJar.parentFile.mkdirs()
+    ZipOutputStream(stubJar.outputStream()).use { zip ->
+      zip.putNextEntry(ZipEntry("META-INF/plugin.xml"))
+      zip.write(
+          """
+          <idea-plugin>
+            <id>localization.de.stub</id>
+            <name>German Locale Test Stub</name>
+            <version>1.0</version>
+            <idea-version since-build="242"/>
+            <category>IDE Localization</category>
+            <vendor>plantarch-intellij-plugin (local test stub)</vendor>
+            <description>Test-only stub that registers a German languageBundle so the sandbox IDE can run with locale de.</description>
+            <depends>com.intellij.modules.platform</depends>
+            <extensions defaultExtensionNs="com.intellij">
+              <languageBundle locale="de" displayName="Deutsch"/>
+            </extensions>
+          </idea-plugin>
+          """
+              .trimIndent().toByteArray(Charsets.UTF_8))
+      zip.closeEntry()
+    }
+    // 2) Persisted locale state: LocalizationStateService stores its state in
+    //    <config>/options/ide.general.xml.
+    val ideGeneralXml = File(configDir, "options/ide.general.xml")
+    ideGeneralXml.parentFile.mkdirs()
+    val componentRegex =
+        Regex("""<component name="LocalizationStateService">[\s\S]*?</component>""")
+    val stateComponent =
+        """<component name="LocalizationStateService">
+    <option name="selectedLocale" value="de" />
+  </component>"""
+    val content =
+        if (ideGeneralXml.exists()) ideGeneralXml.readText()
+        else "<application>\n</application>\n"
+    val updated =
+        when {
+          componentRegex.containsMatchIn(content) ->
+              componentRegex.replace(content, stateComponent)
+          content.contains("</application>") ->
+              content.replace("</application>", "  $stateComponent\n</application>")
+          // Fresh sandbox: the IDE may not have written the file yet, and an
+          // existing self-closing <application/> has no end tag to insert into.
+          content.contains("<application/>") ->
+              content.replace(
+                  "<application/>", "<application>\n  $stateComponent\n</application>")
+          else -> error("Cannot insert LocalizationStateService into $ideGeneralXml: $content")
+        }
+    ideGeneralXml.writeText(updated)
+  }
+}
+
+tasks.named("runIdeForUiTestsDe") { dependsOn(enableDeLocaleForUiTests) }
 
 // --- UI tests (remote robot) -------------------------------------------------
 // The uiTest source set drives the sandbox IDE started by runIdeForUiTests.
@@ -243,11 +348,13 @@ tasks.register<Test>("uiTest") {
 }
 
 dependencies {
+  // Main resources provide the localized action texts for Find Action in UI tests.
+  "uiTestImplementation"(sourceSets.main.get().output)
   "uiTestImplementation"("com.intellij.remoterobot:remote-robot:0.11.23")
   "uiTestImplementation"("com.intellij.remoterobot:remote-fixtures:0.11.23")
   // RemoteRobot's constructor default parameter references OkHttpClient, which
   // remote-robot declares as non-transitive.
-  "uiTestImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
+  "uiTestImplementation"("com.squareup.okhttp3:okhttp:5.5.1")
   // kotlin.stdlib.default.dependency=false, so declare it explicitly for uiTest.
   "uiTestImplementation"("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
   "uiTestImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")

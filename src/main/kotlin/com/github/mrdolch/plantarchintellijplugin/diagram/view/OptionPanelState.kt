@@ -1,6 +1,7 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
 import com.charleskorn.kaml.Yaml
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
 import com.github.mrdolch.plantarchintellijplugin.configuration.Configuration
@@ -58,8 +59,8 @@ data class OptionPanelState(
         configuration: Configuration,
     ): OptionPanelState =
         OptionPanelState(
-            title = "Details of ${className.substringAfterLast(".")}",
-            description = "Dependencies of\n$className",
+            title = I18n.message("editor.default.title", className.substringAfterLast(".")),
+            description = I18n.message("editor.default.caption", className),
             projectName = project.name,
             libraryPaths = project.modules.flatMap { it.getLibraryPath() }.toImmutableSet(),
             classPaths = project.modules.flatMap { it.getClasspath() }.toImmutableSet(),

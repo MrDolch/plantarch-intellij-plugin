@@ -10,6 +10,7 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Handle
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -170,5 +171,27 @@ class ClassDependencyCollectorTest :
         calls.filter { it.startsWith("CallTarget.") } shouldBe listOf("CallTarget.ping")
         // Die Indy-Maschinerie (LambdaMetafactory, Consumer.accept) ist keine Abhängigkeit
         calls.filter { it.endsWith(".accept") } shouldBe emptyList()
+      }
+
+      "emits an entry for a class without outgoing dependencies" {
+        // Eine leere Klasse (z.B. das Marker-Interface DemoMarker aus dem
+        // Demo-Projekt) hat keine Superklasse, Felder oder Methoden: null
+        // Kanten. Sie wurde besucht und muss im Scan-Ergebnis stehen —
+        // sonst ist ein Fokus auf sie ein leeres Diagramm.
+        val dir = Files.createTempDirectory("plantarch-edgeless")
+        val cw = ClassWriter(0)
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "Edgeless", null, "java/lang/Object", null)
+        cw.visitEnd()
+        val classFile = dir.resolve("Edgeless.class").toFile()
+        classFile.writeBytes(cw.toByteArray())
+        classFile.deleteOnExit()
+        dir.toFile().deleteOnExit()
+        val containers = Containers()
+        containers.addLibrary(dir)
+
+        val deps = Asm.scanClassPath(containers, setOf(dir))
+
+        deps.map { it.owner.fullname } shouldContain "Edgeless"
+        deps.single { it.owner.fullname == "Edgeless" }.deps shouldBe emptySet()
       }
     })

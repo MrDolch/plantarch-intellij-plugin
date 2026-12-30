@@ -4,8 +4,11 @@ import org.objectweb.asm.*
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
 
-class ClassDependencyCollector(private val containers: Containers, private val edgesOut: MutableSet<Edge>) :
-    ClassVisitor(Opcodes.ASM9) {
+class ClassDependencyCollector(
+    private val containers: Containers,
+    private val edgesOut: MutableSet<Edge>,
+    private val visitedOwners: MutableSet<Klasse> = mutableSetOf(),
+) : ClassVisitor(Opcodes.ASM9) {
 
   private lateinit var owner: Klasse
 
@@ -23,6 +26,9 @@ class ClassDependencyCollector(private val containers: Containers, private val e
       interfaces: Array<out String>?,
   ) {
     owner = toKlasse(name, access)
+    // Auch Klassen ohne ausgehende Kanten dokumentieren (z.B. leere
+    // Marker-Interfaces), damit sie bei einem Fokus im Diagramm erscheinen.
+    visitedOwners += owner
 
     // Flags für die neue Klasse zurücksetzen
     hasKotlinMetadata = false

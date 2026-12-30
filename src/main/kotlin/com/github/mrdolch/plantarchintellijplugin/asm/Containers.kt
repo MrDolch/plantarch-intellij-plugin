@@ -25,6 +25,9 @@ class Containers {
   private val containerToKlasse: MutableMap<Container, MutableMap<String, Klasse>> = mutableMapOf()
   private val enumOwners = mutableSetOf<String>()
 
+  // Map from jar path to its container for findJarsContainingClasses
+  val jarPathsByContainer = mutableMapOf<Path, Container>()
+
   fun getContainers() = nameZuContainer.values.toSet()
 
   fun getJarContainers() = getContainers().filter { it.name.endsWith(".jar") }
@@ -50,6 +53,12 @@ class Containers {
           else -> path.name
         }
     val container = nameZuContainer.computeIfAbsent(name) { Container(name) }
+
+    // Track jar paths for findJarsContainingClasses optimization
+    if (path.toString().endsWith(".jar")) {
+      jarPathsByContainer[path] = container
+    }
+
     when {
       Files.isDirectory(path) -> listClassesFromDirectory(path)
       else -> listClassesFromIdeaBangPath(path)
@@ -60,6 +69,7 @@ class Containers {
       Files.walk(path).use { stream ->
         stream
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { clazz ->
               val rel = path.relativize(clazz).toString()
               rel.removeSuffix(".class") // Klasse ohne Endung
@@ -100,6 +110,7 @@ class Containers {
       return Files.walk(base).use { paths ->
         paths
             .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+            .sorted()
             .map { base.relativize(it).toString().removeSuffix(".class").replace('/', '.') }
             .filter { it != "module-info" }
             .toList()

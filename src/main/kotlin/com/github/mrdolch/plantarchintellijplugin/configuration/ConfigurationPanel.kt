@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.configuration
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
 import com.intellij.openapi.options.BaseConfigurable
@@ -28,7 +29,7 @@ internal class ConfigurationPanel(private val project: Project) :
   }
 
   override fun getDisplayName(): String {
-    return "PlantArch-Live-Analyzer Settings"
+    return I18n.message("configurable.plantarch.displayName")
   }
 
   override fun apply() {
@@ -81,13 +82,13 @@ internal class ConfigurationPanel(private val project: Project) :
 
     panel.layout = GridLayoutManager(10, 2, JBUI.emptyInsets(), -1, -1)
     var currentRow = 0
-    panel.add(JLabel("Default Show Methods"), left(++currentRow))
+    panel.add(JLabel(I18n.message("settings.label.default.show.methods")), left(++currentRow))
     panel.add(showMethodNamesDropdown, right(currentRow, Dimension(50, 50)))
-    panel.add(JLabel("Default Show Packages"), left(++currentRow))
+    panel.add(JLabel(I18n.message("settings.label.default.show.packages")), left(++currentRow))
     panel.add(showPackagesDropdown, right(currentRow, Dimension(50, 50)))
-    panel.add(JLabel("Marker-Classes"), left(++currentRow))
+    panel.add(JLabel(I18n.message("settings.label.marker.classes")), left(++currentRow))
     panel.add(markerClassesPane, right(currentRow, Dimension(50, 50)))
-    panel.add(JLabel("Plantuml-Inline-Options"), left(++currentRow))
+    panel.add(JLabel(I18n.message("settings.label.plantuml.inline.options")), left(++currentRow))
     panel.add(plantumlOptionsPane, right(currentRow, Dimension(50, 50)))
     return panel
   }

@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.Containers
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
@@ -23,8 +24,8 @@ import javax.swing.border.TitledBorder
 
 class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase(), FileEditor {
   companion object {
-    const val INITIAL_PUML =
-        "@startuml\ntitle Compiling... Analyzing... Rendering... Interacting... \ncaption Please wait...\n@enduml\n"
+    fun initialPuml(): String =
+        "@startuml\ntitle ${I18n.message("editor.initial.title")} \ncaption ${I18n.message("editor.initial.caption")}\n@enduml\n"
   }
 
   private val panel: JPanel
@@ -34,8 +35,8 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
   private val pngViewerPanel: PngViewerPanel
   private val disposable = Disposer.newDisposable()
   private val project: Project
-  private val undoButton = JButton("Undo")
-  private val redoButton = JButton("Redo")
+  private val undoButton = JButton(I18n.message("editor.button.undo"))
+  private val redoButton = JButton(I18n.message("editor.button.redo"))
   private var syncingUi = false
 
   private val showMethodNamesDropdown: ComboBox<UseByMethodNames>
@@ -49,15 +50,16 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
     history = StateHistory(optionPanelState)
     optionPanel = OptionPanel(optionPanelState, history) { renderDiagram(true) }
 
-    val autoRender = JCheckBox("Auto Render", true)
+    val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
     fun onChange() {
       if (autoRender.isSelected) renderDiagram(true)
     }
     val compileNowButton =
-        JButton("Clear Cache").apply { addActionListener {
+        JButton(I18n.message("editor.button.clear.cache")).apply { addActionListener {
           renderDiagram(false) }
         }
-    val renderNowButton = JButton("Render now").apply { addActionListener { onChange() } }
+    val renderNowButton =
+        JButton(I18n.message("editor.button.render.now")).apply { addActionListener { onChange() } }
 
     showMethodNamesDropdown =
         ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
@@ -82,7 +84,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
           }
         }
     showLibraries =
-        JCheckBox("Show Libraries", optionPanelState.showLibraries).apply {
+        JCheckBox(I18n.message("editor.checkbox.show.libraries"), optionPanelState.showLibraries).apply {
           addActionListener {
             if (syncingUi) return@addActionListener
             if (history.mutate { optionPanelState.showLibraries = isSelected }) onChange()
@@ -99,7 +101,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
             { redo() },
         ) { renderDiagram(true) }
 
-    if (diagramContent.startsWith(INITIAL_PUML)) {
+    if (diagramContent.startsWith(initialPuml())) {
       renderDiagram(false)
     } else {
       pngViewerPanel.updatePanel(
@@ -120,7 +122,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
                       JPanel(FlowLayout(FlowLayout.LEFT)).apply {
                         border = JBUI.Borders.emptyBottom(4)
                         add(
-                            JButton("Side Menu").apply {
+                            JButton(I18n.message("editor.button.side.menu")).apply {
                               addActionListener { left.isVisible = !left.isVisible }
                             }
                         )
@@ -139,9 +141,9 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
                             }
                         )
                         add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
-                        add(JLabel("Show methods:"))
+                        add(JLabel(I18n.message("editor.label.show.methods")))
                         add(showMethodNamesDropdown)
-                        add(JLabel("Show packages:"))
+                        add(JLabel(I18n.message("editor.label.show.packages")))
                         add(showPackagesDropdown)
                         add(showLibraries.apply { horizontalTextPosition = SwingConstants.LEFT })
                       }
@@ -150,7 +152,9 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
               BorderLayout.NORTH,
           )
           add(
-              DragScrollPane(pngViewerPanel).apply { border = TitledBorder("Dependency Diagram") },
+              DragScrollPane(pngViewerPanel).apply {
+                border = TitledBorder(I18n.message("editor.tab.dependency.diagram"))
+              },
               BorderLayout.CENTER,
           )
         }
@@ -258,7 +262,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
 
   override fun getPreferredFocusedComponent(): JComponent? = null
 
-  override fun getName(): String = "PlantArch Editor"
+  override fun getName(): String = I18n.message("editor.name")
 
   override fun setState(state: FileEditorState) {}
 

@@ -9,11 +9,6 @@ import org.jetbrains.annotations.PropertyKey
 object I18n : DynamicBundle(BUNDLE) {
 
   @JvmStatic
-  fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any) =
+  fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any): String =
       getMessage(key, *params)
-
-  @Suppress("unused")
-  @JvmStatic
-  fun messagePointer(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any) =
-      getLazyMessage(key, *params)
 }

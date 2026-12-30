@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
 import com.github.mrdolch.plantarchintellijplugin.diagram.utils.JumpToLibrary
@@ -95,15 +96,27 @@ class PngViewerPanel(
                             optionPanelState.classesInDiagram.filter {
                               it.substringAfterLast(".", it) == simplename
                             }
-                    if (
-                        history.mutate {
-                          matching.forEach { classname ->
-                            optionPanelState.classesToAnalyze.remove(classname) ||
+                    if (e.isShiftDown) {
+                      // Shift-Klick: "Focus only this Class" - alle anderen entfernen
+                      matching.firstOrNull()?.let { focusOnlyClass(it) }
+                    } else {
+                      // Normaler Klick: Toggle Focus (letzte Klasse bleibt erhalten)
+                      if (
+                          history.mutate {
+                            matching.forEach { classname ->
+                              val wasInFocus = optionPanelState.classesToAnalyze.remove(classname)
+                              if (!wasInFocus || optionPanelState.classesToAnalyze.isNotEmpty()) {
+                                // Entweder wurde sie nicht entfernt (war nicht da), oder es sind noch andere da
+                                if (!wasInFocus) optionPanelState.classesToAnalyze.add(classname)
+                              } else {
+                                // Sie war die letzte und wurde entfernt - wieder hinzufügen
                                 optionPanelState.classesToAnalyze.add(classname)
+                              }
+                            }
                           }
-                        }
-                    )
-                        onChange()
+                      )
+                          onChange()
+                    }
                   }
                 }
           }
@@ -118,7 +131,7 @@ class PngViewerPanel(
       NotificationGroupManager.getInstance()
           .getNotificationGroup("PlantArch")
           .createNotification(
-              "During image rendering in plantuml: An error as occurred.",
+              I18n.message("notification.rendering.error"),
               NotificationType.WARNING,
           )
           .notify(project)
@@ -180,7 +193,7 @@ class PngViewerPanel(
                 when {
                   titleUnderMouse ->
                       buildTextAreaPopup(
-                          "Edit Title",
+                          I18n.message("popup.edit.title"),
                           optionPanel.titleField.text,
                       ) { newText ->
                         optionPanel.titleField.text = newText
@@ -189,7 +202,7 @@ class PngViewerPanel(
 
                   captionUnderMouse ->
                       buildTextAreaPopup(
-                          "Edit Caption",
+                          I18n.message("popup.edit.caption"),
                           optionPanel.captionArea.text,
                       ) { newText ->
                         optionPanel.captionArea.text = newText
@@ -221,44 +234,44 @@ class PngViewerPanel(
   private fun buildGeneralPopup(): JPopupMenu =
       JPopupMenu().apply {
         add(
-            JMenuItem("Undo").apply {
+            JMenuItem(I18n.message("popup.menu.undo")).apply {
               isEnabled = history.canUndo
               addActionListener { onUndo() }
             }
         )
         add(
-            JMenuItem("Redo").apply {
+            JMenuItem(I18n.message("popup.menu.redo")).apply {
               isEnabled = history.canRedo
               addActionListener { onRedo() }
             }
         )
         addSeparator()
         add(
-            JMenuItem("Copy PNG Image").apply {
+            JMenuItem(I18n.message("popup.menu.copy.png.image")).apply {
               addActionListener {
                 CopyPasteManager.getInstance().setContents(ImageTransferable(image))
               }
             }
         )
         add(
-            JMenuItem("Copy PlantUml Source").apply {
+            JMenuItem(I18n.message("popup.menu.copy.plantuml.source")).apply {
               addActionListener { CopyPasteManager.copyTextToClipboard(puml) }
             }
         )
         addSeparator()
         add(
-            JMenuItem("Copy SVG Image").apply {
+            JMenuItem(I18n.message("popup.menu.copy.svg.image")).apply {
               addActionListener { CopyPasteManager.getInstance().setContents(SvgTransferable(svg)) }
             }
         )
         add(
-            JMenuItem("Copy SVG XML").apply {
+            JMenuItem(I18n.message("popup.menu.copy.svg.xml")).apply {
               addActionListener { CopyPasteManager.copyTextToClipboard(svg) }
             }
         )
         addSeparator()
         add(
-            JMenu("Show Packages").apply {
+            JMenu(I18n.message("popup.menu.show.packages")).apply {
               val group = ButtonGroup()
               ShowPackages.entries.forEach { value ->
                 val item =
@@ -274,7 +287,7 @@ class PngViewerPanel(
             }
         )
         add(
-            JMenu("Show Methods").apply {
+            JMenu(I18n.message("popup.menu.show.methods")).apply {
               val group = ButtonGroup()
               UseByMethodNames.entries.forEach { value ->
                 val item =
@@ -292,16 +305,21 @@ class PngViewerPanel(
         )
         add(
             buildCheckboxMenu(
-                "Visible Arrows",
+                I18n.message("popup.menu.visible.arrows"),
                 optionPanelState.showDependencies,
                 listOf(
-                    "Class inheritance" to Dependency::classInheritance,
-                    "Class generic type" to Dependency::classGenericType,
-                    "Class annotation" to Dependency::classAnnotation,
-                    "Method call" to Dependency::methodCall,
-                    "Method parameter type" to Dependency::methodParameterType,
-                    "Method return type" to Dependency::methodReturnType,
-                    "Field type" to Dependency::fieldType,
+                    I18n.message("popup.dependency.class.inheritance") to
+                        Dependency::classInheritance,
+                    I18n.message("popup.dependency.class.generic.type") to
+                        Dependency::classGenericType,
+                    I18n.message("popup.dependency.class.annotation") to
+                        Dependency::classAnnotation,
+                    I18n.message("popup.dependency.method.call") to Dependency::methodCall,
+                    I18n.message("popup.dependency.method.parameter.type") to
+                        Dependency::methodParameterType,
+                    I18n.message("popup.dependency.method.return.type") to
+                        Dependency::methodReturnType,
+                    I18n.message("popup.dependency.field.type") to Dependency::fieldType,
                 ),
             ) {
               onChange()
@@ -310,7 +328,7 @@ class PngViewerPanel(
         addSeparator()
         if (optionPanelState.classesToHide.isNotEmpty())
             add(
-                JMenu("Unhide Class").apply {
+                JMenu(I18n.message("popup.menu.unhide.class")).apply {
                   optionPanelState.classesToHide.forEach { className ->
                     add(
                         JMenuItem(className).apply {
@@ -327,7 +345,7 @@ class PngViewerPanel(
             )
         if (optionPanelState.showLibraries && optionPanelState.librariesToHide.isNotEmpty())
             add(
-                JMenu("Unhide Library").apply {
+                JMenu(I18n.message("popup.menu.unhide.library")).apply {
                   optionPanelState.librariesToHide.forEach { libName ->
                     add(
                         JMenuItem(libName).apply {
@@ -344,7 +362,7 @@ class PngViewerPanel(
             )
         if (!optionPanelState.showLibraries)
             add(
-                JMenuItem("Show Libraries").apply {
+                JMenuItem(I18n.message("popup.menu.show.libraries")).apply {
                   addActionListener {
                     if (history.mutate { optionPanelState.showLibraries = true }) onChange()
                   }
@@ -352,7 +370,7 @@ class PngViewerPanel(
             )
         addSeparator()
         add(
-            JMenuItem("Add Class from Project").apply {
+            JMenuItem(I18n.message("popup.menu.add.class.from.project")).apply {
               addActionListener {
                 ProjectClassChooser.openProjectClassDialog(project)?.let { classname ->
                   if (history.mutate { optionPanelState.classesToAnalyze.add(classname) })
@@ -426,7 +444,7 @@ class PngViewerPanel(
   ): JPopupMenu =
       JPopupMenu().apply {
         add(
-            JMenuItem("edit").apply {
+            JMenuItem(I18n.message("popup.edit")).apply {
               addActionListener {
                 val textField = JTextField(content)
                 Messages.showTextAreaDialog(textField, dialogTitle, "")
@@ -436,38 +454,38 @@ class PngViewerPanel(
         )
       }
 
+  private fun focusOnlyClass(className: String) {
+    if (history.mutate {
+        optionPanelState.classesToAnalyze.clear()
+        optionPanelState.classesToAnalyze.add(className)
+        optionPanelState.classesToHide.remove(className)
+      })
+        onChange()
+  }
+
   private fun buildClassPopup(className: String): JPopupMenu =
       JPopupMenu().apply {
         add(
-            JMenuItem("Focus Class").apply {
-              addActionListener {
-                if (
-                    history.mutate {
-                      optionPanelState.classesToAnalyze.clear()
-                      optionPanelState.classesToAnalyze.add(className)
-                      optionPanelState.classesToHide.remove(className)
-                    }
-                )
-                    onChange()
-              }
+            JMenuItem(I18n.message("popup.menu.focus.class")).apply {
+              addActionListener { focusOnlyClass(className) }
             }
         )
         addSeparator()
         add(
-            JMenuItem("Jump to Source").apply {
+            JMenuItem(I18n.message("popup.menu.jump.to.source")).apply {
               addActionListener { jumpToClassInSources(project, className) }
             }
         )
         addSeparator()
         add(
-            JMenuItem("Make to Marker").apply {
+            JMenuItem(I18n.message("popup.menu.make.to.marker")).apply {
               addActionListener {
                 if (history.mutate { optionPanelState.markerClasses.add(className) }) onChange()
               }
             }
         )
         add(
-            JMenuItem("Hide Class").apply {
+            JMenuItem(I18n.message("popup.menu.hide.class")).apply {
               addActionListener {
                 val toHide =
                     optionPanelState.classesInDiagram
@@ -491,7 +509,7 @@ class PngViewerPanel(
   private fun buildLibraryPopup(libraryName: String): JPopupMenu =
       JPopupMenu().apply {
         add(
-            JMenuItem("Hide Library").apply {
+            JMenuItem(I18n.message("popup.menu.hide.library")).apply {
               addActionListener {
                 if (history.mutate { optionPanelState.librariesToHide.add(libraryName) })
                     onChange()
@@ -500,7 +518,7 @@ class PngViewerPanel(
         )
         addSeparator()
         add(
-            JMenuItem("Jump to Project view").apply {
+            JMenuItem(I18n.message("popup.menu.jump.to.project.view")).apply {
               addActionListener {
                 optionPanelState.libraryPaths
                     .firstOrNull { it.replace('\\', '/').endsWith("/$libraryName") }

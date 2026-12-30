@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.utils
 
+import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.intellij.ide.util.TreeClassChooserFactory
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
@@ -16,7 +17,7 @@ object ProjectClassChooser {
     val chooser =
         TreeClassChooserFactory.getInstance(project)
             .createNoInnerClassesScopeChooser(
-                "Select Class",
+                I18n.message("dialog.select.class"),
                 runtimeScope,
                 { psiClass -> psiClass.containingClass == null },
                 null,

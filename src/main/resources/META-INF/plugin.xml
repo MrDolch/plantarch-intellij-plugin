@@ -10,14 +10,15 @@
 
     <actions>
         <action id="PlantArch.ShowDiagram"
-                class="com.github.mrdolch.plantarchintellijplugin.app.ActionStartNewDiagram"
-                text="Render PlantArch Diagram"/>
+                class="com.github.mrdolch.plantarchintellijplugin.app.ActionStartNewDiagram"/>
+        <action id="PlantArch.ShowLevel0Diagram"
+                class="com.github.mrdolch.plantarchintellijplugin.app.ActionShowLevel0Diagram"/>
     </actions>
     <extensions defaultExtensionNs="com.intellij">
         <fileEditorProvider
                 implementation="com.github.mrdolch.plantarchintellijplugin.diagram.view.DiagramEditorProvider"/>
         <projectConfigurable
-                displayName="PlantArch-Live-Analyzer Settings"
+                key="configurable.plantarch.displayName"
                 instance="com.github.mrdolch.plantarchintellijplugin.configuration.ConfigurationPanel"/>
         <notificationGroup
                 id="PlantArch"

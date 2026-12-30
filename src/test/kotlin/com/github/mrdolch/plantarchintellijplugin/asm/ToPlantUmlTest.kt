@@ -90,18 +90,18 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "package \"com.example\" {"
         r.plantUml shouldContain "class \"A\" as ${id("com.example.A")}<<inFocus>><<class>>"
         r.plantUml shouldContain "class \"B\" as ${id("com.example.B")}<<class>>"
-        r.plantUml shouldContain "${id("com.example.A")} -up-|> ${id("com.example.B")}"
+        r.plantUml shouldContain "${id("com.example.A")} .up.|> ${id("com.example.B")}"
         r.classesInDiagram shouldBe setOf("com.example.A", "com.example.B")
       }
 
-      "renders extends arrow with dotted line" {
+      "renders extends arrow with solid line" {
         val a = k("com.example.A")
         val b = k("com.example.B")
         val job = params(analyze = setOf("com.example.A"), types = setOf(DepKind.EXTENDS))
 
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.EXTENDS, ""))))
 
-        r.plantUml shouldContain "${id("com.example.A")} .up.|> ${id("com.example.B")}"
+        r.plantUml shouldContain "${id("com.example.A")} -up-|> ${id("com.example.B")}"
       }
 
       "filters edges whose kind is not in dependencyTypes" {
@@ -179,7 +179,7 @@ class ToPlantUmlTest :
         val r = render(job, ClassDeps(a, mutableSetOf(Edge(a, b, DepKind.IMPLEMENTS, ""))))
 
         r.plantUml shouldContain "class \"A\" as $idA<<inFocus>><<class>>"
-        r.plantUml shouldContain "$idA -up-|> $idB"
+        r.plantUml shouldContain "$idA .up.|> $idB"
         r.plantUml shouldNotContain "set namespaceSeparator ::"
         r.plantUml shouldNotContain "package \""
       }
@@ -201,7 +201,7 @@ class ToPlantUmlTest :
         r.plantUml shouldContain "!pragma useIntermediatePackages false"
         r.plantUml shouldContain "package \"com.example\" {"
         r.plantUml shouldContain "class \"A\" as $idA<<inFocus>><<class>>"
-        r.plantUml shouldContain "$idA -up-|> $idB"
+        r.plantUml shouldContain "$idA .up.|> $idB"
         r.plantUml shouldNotContain "set namespaceSeparator ::"
       }
 
@@ -348,7 +348,7 @@ class ToPlantUmlTest :
                 ),
             )
 
-        r.plantUml.lines().count { it.contains("-up-|>") } shouldBe 1
+        r.plantUml.lines().count { it.contains(".up.|>") } shouldBe 1
         r.plantUml shouldNotContain "[dotted]"
       }
 
@@ -370,7 +370,7 @@ class ToPlantUmlTest :
                 containers = containers,
             )
         withPromotion.classesInDiagram shouldBe setOf("com.example.A", "com.example.ext.X")
-        withPromotion.plantUml shouldContain "${id("com.example.A")} -up-|> ${id("com.example.ext.X")}"
+        withPromotion.plantUml shouldContain "${id("com.example.A")} .up.|> ${id("com.example.ext.X")}"
       }
 
       "showLibraries emits jar objects with used classes and dashed arrows" {
