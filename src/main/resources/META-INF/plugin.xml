@@ -11,6 +11,8 @@
     <actions>
         <action id="PlantArch.ShowDiagram"
                 class="com.github.mrdolch.plantarchintellijplugin.app.ActionStartNewDiagram"/>
+        <action id="PlantArch.ShowLevel0Diagram"
+                class="com.github.mrdolch.plantarchintellijplugin.app.ActionShowLevel0Diagram"/>
     </actions>
     <extensions defaultExtensionNs="com.intellij">
         <fileEditorProvider
