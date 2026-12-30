@@ -73,14 +73,6 @@ object ExecPlantArch {
                               NotificationType.ERROR,
                           )
                           .notify(project)
-                      // Show the build errors in the diagram instead of rendering
-                      // an empty one from stale or missing classes.
-                      finish(
-                          Asm.renderDiagram(
-                              asmParameters.copy(compileError = outcome.errorMessages)
-                          )
-                      )
-                      return@run
                     }
                   }
 

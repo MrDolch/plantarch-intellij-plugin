@@ -12,7 +12,7 @@ plugins {
   alias(libs.plugins.changelog) // Gradle Changelog Plugin
   alias(libs.plugins.qodana) // Gradle Qodana Plugin
   alias(libs.plugins.kover) // Gradle Kover Plugin
-  kotlin("plugin.serialization") version "2.4.0"
+  kotlin("plugin.serialization") version libs.versions.kotlin.get()
   id("org.sonarqube") version "7.6.0.18749"
   id("checkstyle")
 }
