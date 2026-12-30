@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
+### Added
+
+* Level-0 diagram view: *Render Level-0 Diagram* creates a `.plantarch` diagram showing the system boundary and external systems. Extensible collectors detect Gradle/Maven dependencies, REST API clients, databases, message queues, classes and services (e.g. `@Service`); collectors can be configured in the Level-0 options panel or via an optional `plantarch-level0.yml`.
+* Full UI localization for 22 languages, including German.
+* Shift-click a class to focus only that class; a normal click toggles its focus while ensuring at least one class remains focused.
+
+### Improved
+
+* Faster classpath analysis through a cached container index and parallel scanning.
+
+### Fixed
+
+* Focusing a class without outgoing dependencies no longer produces an empty diagram.
+* Inheritance (`extends`) and interface implementation (`implements`) arrows now use the correct UML notation (solid vs. dashed).
+* *Jump to Source* now works with IntelliJ 2025.1+ read-action enforcement.
+* Compilation failures are reported as a notification without interrupting diagram rendering.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
