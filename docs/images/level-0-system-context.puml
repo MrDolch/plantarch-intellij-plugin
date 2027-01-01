@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+left to right direction
+!theme plain
+
+component "plantarch-intellij-plugin\n(System under Development)" as sud #LightBlue {
+}
+
+component "kotlinx-serialization-core" as el_b028c894ed19f00d7c24a45e749645a6 #LightGray
+component "kotlinx-serialization-json" as el_201ab33ab5fce9146d2fc86aea1dc6b1 #LightGray
+component "kaml" as el_5d2c58cb9033738037da7f67d8cc265d #LightGray
+component "plantuml" as el_1233435283d5b2ad9a62b4da41ca4610 #LightGray
+component "asm" as el_7db9739fce717004259346d5b2b3d284 #LightGray
+component "asm-commons" as el_b22a8e35b9b636c859a15974eb78e3b5 #LightGray
+component "batik-transcoder" as el_cc4b46d65a9c0aef255eeeb27c09ddfa #LightGray
+component "batik-codec" as el_3da61cce86d62f42649c9d7e34608418 #LightGray
+interface "PersistConfigurationService" as el_1a7875343f93e801318c47856f5e295f #Wheat
+' plantarch-class el_1a7875343f93e801318c47856f5e295f=com.github.mrdolch.plantarchintellijplugin.configuration.PersistConfigurationService
+interface "PlantArch.ShowDiagram" as el_bf5c1834aee1afb5fe8ac1a081bc4b8e #Wheat
+' plantarch-class el_bf5c1834aee1afb5fe8ac1a081bc4b8e=com.github.mrdolch.plantarchintellijplugin.level3.ActionStartNewDiagram
+interface "PlantArch.ShowLevel0Diagram" as el_92133e1e359752dd0d9e73dc92589e0c #Wheat
+' plantarch-class el_92133e1e359752dd0d9e73dc92589e0c=com.github.mrdolch.plantarchintellijplugin.level0.ActionShowLevel0Diagram
+interface "fileEditorProvider" as el_9e66501236e461f25424bdeb36a6df05 #Wheat
+' plantarch-class el_9e66501236e461f25424bdeb36a6df05=com.github.mrdolch.plantarchintellijplugin.diagram.view.DiagramEditorProvider
+interface "projectConfigurable" as el_6334c2446536f01fa2f3f82a1180a2a3 #Wheat
+' plantarch-class el_6334c2446536f01fa2f3f82a1180a2a3=com.github.mrdolch.plantarchintellijplugin.configuration.ConfigurationPanel
+interface "notificationGroup" as el_0b024f9ff43f37ccdd131a305d89fa3a #Wheat
+
+sud --> el_b028c894ed19f00d7c24a45e749645a6 : nutzt
+sud --> el_201ab33ab5fce9146d2fc86aea1dc6b1 : nutzt
+sud --> el_5d2c58cb9033738037da7f67d8cc265d : nutzt
+sud --> el_1233435283d5b2ad9a62b4da41ca4610 : nutzt
+sud --> el_7db9739fce717004259346d5b2b3d284 : nutzt
+sud --> el_b22a8e35b9b636c859a15974eb78e3b5 : nutzt
+sud --> el_cc4b46d65a9c0aef255eeeb27c09ddfa : nutzt
+sud --> el_3da61cce86d62f42649c9d7e34608418 : nutzt
+sud .up.> el_1a7875343f93e801318c47856f5e295f : bietet an
+sud .up.> el_bf5c1834aee1afb5fe8ac1a081bc4b8e : bietet an
+sud .up.> el_92133e1e359752dd0d9e73dc92589e0c : bietet an
+sud .up.> el_9e66501236e461f25424bdeb36a6df05 : bietet an
+sud .up.> el_6334c2446536f01fa2f3f82a1180a2a3 : bietet an
+sud .up.> el_0b024f9ff43f37ccdd131a305d89fa3a : bietet an
+title
+Level-0: plantarch-intellij-plugin
+endtitle
+caption
+System boundary and external systems
+endcaption
+skinparam linetype polyline
+
+@enduml
