@@ -12,6 +12,7 @@ plugins {
   alias(libs.plugins.changelog) // Gradle Changelog Plugin
   alias(libs.plugins.qodana) // Gradle Qodana Plugin
   alias(libs.plugins.kover) // Gradle Kover Plugin
+  alias(libs.plugins.spotless) // Code formatting via Spotless (ktfmt)
   kotlin("plugin.serialization") version libs.versions.kotlin.get()
   id("org.sonarqube") version "7.6.0.18749"
   id("checkstyle")
@@ -91,33 +92,33 @@ intellijPlatform {
     // Extract the <!-- Plugin description --> section from README.md and provide for the plugin's
     // manifest
     description =
-        providers.fileContents(layout.projectDirectory.file("README.md")).asText.map {
-          val start = "<!-- Plugin description -->"
-          val end = "<!-- Plugin description end -->"
+      providers.fileContents(layout.projectDirectory.file("README.md")).asText.map {
+        val start = "<!-- Plugin description -->"
+        val end = "<!-- Plugin description end -->"
 
-          with(it.lines()) {
-            if (!containsAll(listOf(start, end))) {
-              throw GradleException(
-                  "Plugin description section not found in README.md:\n$start ... $end"
-              )
-            }
-            subList(indexOf(start) + 1, indexOf(end)).joinToString("\n").let(::markdownToHTML)
+        with(it.lines()) {
+          if (!containsAll(listOf(start, end))) {
+            throw GradleException(
+              "Plugin description section not found in README.md:\n$start ... $end"
+            )
           }
+          subList(indexOf(start) + 1, indexOf(end)).joinToString("\n").let(::markdownToHTML)
         }
+      }
 
     val changelog = project.changelog // local variable for configuration cache compatibility
     // Get the latest available change notes from the changelog file
     changeNotes =
-        providers.gradleProperty("pluginVersion").map { pluginVersion ->
-          with(changelog) {
-            renderItem(
-                (getOrNull(pluginVersion) ?: getUnreleased())
-                    .withHeader(false)
-                    .withEmptySections(false),
-                Changelog.OutputType.HTML,
-            )
-          }
+      providers.gradleProperty("pluginVersion").map { pluginVersion ->
+        with(changelog) {
+          renderItem(
+            (getOrNull(pluginVersion) ?: getUnreleased())
+              .withHeader(false)
+              .withEmptySections(false),
+            Changelog.OutputType.HTML,
+          )
         }
+      }
 
     ideaVersion {
       sinceBuild = providers.gradleProperty("pluginSinceBuild")
@@ -139,9 +140,9 @@ intellijPlatform {
     // Read more:
     // https://plugins.jetbrains.com/docs/intellij/deployment.html#specifying-a-release-channel
     channels =
-        providers.gradleProperty("pluginVersion").map {
-          listOf(it.substringAfter('-', "").substringBefore('.').ifEmpty { "default" })
-        }
+      providers.gradleProperty("pluginVersion").map {
+        listOf(it.substringAfter('-', "").substringBefore('.').ifEmpty { "default" })
+      }
   }
 
   pluginVerification { ides { recommended() } }
@@ -168,6 +169,13 @@ kover {
     }
   }
   reports { total { xml { onCheck = true } } }
+}
+
+spotless {
+  kotlin {
+    target("src/**/*.kt")
+    ktfmt().googleStyle()
+  }
 }
 
 tasks {
@@ -202,14 +210,14 @@ intellijPlatformTesting {
     // Robot-server port + privacy/consent auto-accept, shared by both sandbox
     // variants (fresh instance per task — argument providers are not shared).
     fun sandboxIdeJvmArgs() =
-        CommandLineArgumentProvider {
-          listOf(
-              "-Drobot-server.port=8082",
-              "-Dide.mac.message.dialogs.as.sheets=false",
-              "-Djb.privacy.policy.text=<!--999.999-->",
-              "-Djb.consents.confirmation.enabled=false",
-          )
-        }
+      CommandLineArgumentProvider {
+        listOf(
+          "-Drobot-server.port=8082",
+          "-Dide.mac.message.dialogs.as.sheets=false",
+          "-Djb.privacy.policy.text=<!--999.999-->",
+          "-Djb.consents.confirmation.enabled=false",
+        )
+      }
 
     register("runIdeForUiTests") {
       task {
@@ -251,7 +259,7 @@ intellijPlatformTesting {
 val enableDeLocaleForUiTests by tasks.registering {
   group = "intellij platform"
   description =
-      "Installs a German languageBundle stub and selects locale 'de' in the runIdeForUiTestsDe sandbox."
+    "Installs a German languageBundle stub and selects locale 'de' in the runIdeForUiTestsDe sandbox."
   dependsOn("prepareSandbox_runIdeForUiTestsDe")
   val deRunIde = tasks.named("runIdeForUiTestsDe", RunIdeTask::class)
   doLast {
@@ -268,7 +276,7 @@ val enableDeLocaleForUiTests by tasks.registering {
     ZipOutputStream(stubJar.outputStream()).use { zip ->
       zip.putNextEntry(ZipEntry("META-INF/plugin.xml"))
       zip.write(
-          """
+        """
           <idea-plugin>
             <id>localization.de.stub</id>
             <name>German Locale Test Stub</name>
@@ -283,7 +291,8 @@ val enableDeLocaleForUiTests by tasks.registering {
             </extensions>
           </idea-plugin>
           """
-              .trimIndent().toByteArray(Charsets.UTF_8))
+          .trimIndent().toByteArray(Charsets.UTF_8)
+      )
       zip.closeEntry()
     }
     // 2) Persisted locale state: LocalizationStateService stores its state in
@@ -291,27 +300,30 @@ val enableDeLocaleForUiTests by tasks.registering {
     val ideGeneralXml = File(configDir, "options/ide.general.xml")
     ideGeneralXml.parentFile.mkdirs()
     val componentRegex =
-        Regex("""<component name="LocalizationStateService">[\s\S]*?</component>""")
+      Regex("""<component name="LocalizationStateService">[\s\S]*?</component>""")
     val stateComponent =
-        """<component name="LocalizationStateService">
+      """<component name="LocalizationStateService">
     <option name="selectedLocale" value="de" />
   </component>"""
     val content =
-        if (ideGeneralXml.exists()) ideGeneralXml.readText()
-        else "<application>\n</application>\n"
+      if (ideGeneralXml.exists()) ideGeneralXml.readText()
+      else "<application>\n</application>\n"
     val updated =
-        when {
-          componentRegex.containsMatchIn(content) ->
-              componentRegex.replace(content, stateComponent)
-          content.contains("</application>") ->
-              content.replace("</application>", "  $stateComponent\n</application>")
-          // Fresh sandbox: the IDE may not have written the file yet, and an
-          // existing self-closing <application/> has no end tag to insert into.
-          content.contains("<application/>") ->
-              content.replace(
-                  "<application/>", "<application>\n  $stateComponent\n</application>")
-          else -> error("Cannot insert LocalizationStateService into $ideGeneralXml: $content")
-        }
+      when {
+        componentRegex.containsMatchIn(content) ->
+          componentRegex.replace(content, stateComponent)
+
+        content.contains("</application>") ->
+          content.replace("</application>", "  $stateComponent\n</application>")
+        // Fresh sandbox: the IDE may not have written the file yet, and an
+        // existing self-closing <application/> has no end tag to insert into.
+        content.contains("<application/>") ->
+          content.replace(
+            "<application/>", "<application>\n  $stateComponent\n</application>"
+          )
+
+        else -> error("Cannot insert LocalizationStateService into $ideGeneralXml: $content")
+      }
     ideGeneralXml.writeText(updated)
   }
 }
@@ -327,24 +339,26 @@ val uiTestSourceSet = sourceSets.create("uiTest")
 
 tasks.register<Test>("uiTest") {
   description =
-      "Runs the remote-robot UI tests against a running IDE (start it with runIdeForUiTests or scripts/run-ui-tests.sh)."
+    "Runs the remote-robot UI tests against a running IDE (start it with runIdeForUiTests or scripts/run-ui-tests.sh)."
   group = "verification"
   testClassesDirs = uiTestSourceSet.output.classesDirs
   classpath = uiTestSourceSet.runtimeClasspath
   useJUnitPlatform()
   jvmArgs(
-      // Gson must reflect into java.lang.Throwable (ExecuteResponse.exception)
-      // to build its type adapter; the Java 17+ module system blocks that
-      // without an explicit --add-opens ("Unable to create converter ...").
-      "--add-opens=java.base/java.lang=ALL-UNNAMED",
-      "--add-opens=java.base/java.util=ALL-UNNAMED",
+    // Gson must reflect into java.lang.Throwable (ExecuteResponse.exception)
+    // to build its type adapter; the Java 17+ module system blocks that
+    // without an explicit --add-opens ("Unable to create converter ...").
+    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+    "--add-opens=java.base/java.util=ALL-UNNAMED",
   )
   systemProperty(
-      "robotUrl",
-      providers.gradleProperty("robotUrl").getOrElse("http://127.0.0.1:8082"))
+    "robotUrl",
+    providers.gradleProperty("robotUrl").getOrElse("http://127.0.0.1:8082")
+  )
   systemProperty(
-      "uiTest.screenshotDir",
-      layout.buildDirectory.dir("ui-test-screenshots").get().asFile.absolutePath)
+    "uiTest.screenshotDir",
+    layout.buildDirectory.dir("ui-test-screenshots").get().asFile.absolutePath
+  )
 }
 
 dependencies {
@@ -386,15 +400,42 @@ val docsImages by tasks.registering(JavaExec::class) {
     // ein Jar pro Zeile) für das Libraries-Feature-Bild.
     librariesFile.get().asFile.parentFile.mkdirs()
     librariesFile.get().asFile.writeText(
-        sourceSets["main"].compileClasspath.files
-            .filter { it.isFile && it.name.endsWith(".jar") }
-            .joinToString("\n"))
+      sourceSets["main"].compileClasspath.files
+        .filter { it.isFile && it.name.endsWith(".jar") }
+        .joinToString("\n"))
   }
   args(
-      layout.projectDirectory.dir("docs/images").asFile.absolutePath,
-      layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
-      librariesFile.get().asFile.absolutePath,
+    layout.projectDirectory.dir("docs/images").asFile.absolutePath,
+    layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+    librariesFile.get().asFile.absolutePath,
   )
 }
 
 tasks.named("build") { dependsOn(docsImages) }
+
+// Level-0-Doc-Bild: rendert das Level-0 System-Context-Diagramm des Plugins selbst (aus den
+// kompilierten Klassen + Dependencies, echte Level-0-Collector-Pipeline) als SVG plus PUML-Quelle
+// nach docs/images. Laeuft als Teil von `build` und explizit per `./gradlew level0DocImages`.
+val level0DocImages by tasks.registering(JavaExec::class) {
+  group = "documentation"
+  description = "Renders the plugin's own Level-0 system-context diagram into docs/images."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set("com.github.mrdolch.plantarchintellijplugin.docs.Level0DocImageGenerator")
+  val librariesFile = layout.buildDirectory.file("level0-doc-images/libraries.txt")
+  doFirst {
+    librariesFile.get().asFile.parentFile.mkdirs()
+    librariesFile.get().asFile.writeText(
+      sourceSets["main"].compileClasspath.files
+        .filter { it.isFile && it.name.endsWith(".jar") }
+        .joinToString("\n"))
+  }
+  args(
+    layout.projectDirectory.dir("docs/images").asFile.absolutePath,
+    layout.buildDirectory.dir("classes/kotlin/main").get().asFile.absolutePath,
+    layout.projectDirectory.asFile.absolutePath,
+    librariesFile.get().asFile.absolutePath,
+  )
+}
+
+tasks.named("build") { dependsOn(level0DocImages) }
