@@ -1,6 +1,7 @@
-package com.github.mrdolch.plantarchintellijplugin.diagram.view
+package com.github.mrdolch.plantarchintellijplugin.level0.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
+import com.github.mrdolch.plantarchintellijplugin.diagram.view.DragScrollPane
 import com.github.mrdolch.plantarchintellijplugin.level0.Level0DiagramGenerator
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileEditor
@@ -25,8 +26,7 @@ import javax.swing.JPanel
 import javax.swing.ScrollPaneConstants
 import javax.swing.SwingConstants
 
-class Level0DiagramEditor(private val diagramFile: VirtualFile) :
-    UserDataHolderBase(), FileEditor {
+class Level0DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase(), FileEditor {
   private val state: Level0OptionPanelState
   private val project: Project
   private val optionPanel: Level0OptionPanel
@@ -37,60 +37,60 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
   init {
     val diagramContent = String(diagramFile.contentsToByteArray())
     state =
-        Level0OptionPanelState.fromYaml(
-            diagramContent
-                .substringAfter(Level0OptionPanelState.MARKER_STARTCONFIG)
-                .substringBefore(Level0OptionPanelState.MARKER_ENDCONFIG)
-        )
+      Level0OptionPanelState.fromYaml(
+        diagramContent
+          .substringAfter(Level0OptionPanelState.MARKER_STARTCONFIG)
+          .substringBefore(Level0OptionPanelState.MARKER_ENDCONFIG),
+      )
     project =
-        ProjectManager.getInstance().openProjects.firstOrNull { it.name == state.projectName }
-            ?: ProjectManager.getInstance().defaultProject
+      ProjectManager.getInstance().openProjects.firstOrNull { it.name == state.projectName }
+        ?: ProjectManager.getInstance().defaultProject
 
     val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
     optionPanel = Level0OptionPanel(state) { if (autoRender.isSelected) renderDiagram() }
 
     val initialPuml =
-        diagramContent
-            .substringBefore(Level0OptionPanelState.MARKER_STARTCONFIG)
-            .ifBlank { "@startuml\n@enduml\n" }
+      diagramContent.substringBefore(Level0OptionPanelState.MARKER_STARTCONFIG).ifBlank {
+        "@startuml\n@enduml\n"
+      }
     viewer = Level0ViewerPanel(initialPuml, project)
 
     val renderNowButton =
-        JButton(I18n.message("editor.button.render.now")).apply {
-          addActionListener { renderDiagram() }
-        }
+      JButton(I18n.message("editor.button.render.now")).apply {
+        addActionListener { renderDiagram() }
+      }
 
     panel =
-        JPanel(BorderLayout()).apply {
-          val left =
-              DragScrollPane(optionPanel).apply {
-                isVisible = false
-                horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-              }
-          add(left, BorderLayout.WEST)
-          add(
-              DragScrollPane(
-                      JPanel(FlowLayout(FlowLayout.LEFT)).apply {
-                        border = JBUI.Borders.emptyBottom(4)
-                        add(
-                            JButton(I18n.message("editor.button.side.menu")).apply {
-                              addActionListener { left.isVisible = !left.isVisible }
-                            }
-                        )
-                        add(renderNowButton)
-                        add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
-                      }
-                  )
-                  .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
-              BorderLayout.NORTH,
-          )
-          add(
-              DragScrollPane(viewer).apply {
-                border = JBUI.Borders.empty()
+      JPanel(BorderLayout()).apply {
+        val left =
+          DragScrollPane(optionPanel).apply {
+            isVisible = false
+            horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+          }
+        add(left, BorderLayout.WEST)
+        add(
+          DragScrollPane(
+              JPanel(FlowLayout(FlowLayout.LEFT)).apply {
+                border = JBUI.Borders.emptyBottom(4)
+                add(
+                  JButton(I18n.message("editor.button.side.menu")).apply {
+                    addActionListener { left.isVisible = !left.isVisible }
+                  },
+                )
+                add(renderNowButton)
+                add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
               },
-              BorderLayout.CENTER,
-          )
-        }
+            )
+            .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
+          BorderLayout.NORTH,
+        )
+        add(
+          DragScrollPane(viewer).apply {
+            border = JBUI.Borders.empty()
+          },
+          BorderLayout.CENTER,
+        )
+      }
 
     if (!diagramContent.contains(Level0OptionPanelState.MARKER_STARTCONFIG)) {
       renderDiagram()
@@ -110,32 +110,33 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
       else state.enabledCollectors.remove(id)
     }
     val snapshot =
-        state.copy(
-            enabledCollectors = state.enabledCollectors.toMutableSet(),
-            collectorExcludes = state.collectorExcludes.toMutableMap(),
-        )
+      state.copy(
+        enabledCollectors = state.enabledCollectors.toMutableSet(),
+        collectorExcludes = state.collectorExcludes.toMutableMap(),
+      )
     val options = snapshot.toRenderOptions()
     ProgressManager.getInstance()
-        .run(
-            object : Task.Backgroundable(
-                project,
-                I18n.message("progress.generating.level0"),
-                false,
-            ) {
-              override fun run(indicator: ProgressIndicator) {
-                indicator.text = I18n.message("progress.generating.level0")
-                val puml = Level0DiagramGenerator().generate(project, options)
-                val content = Level0OptionPanelState.buildPlantarchContent(puml, snapshot)
-                ApplicationManager.getApplication().invokeLater {
-                  if (project.isDisposed) return@invokeLater
-                  ApplicationManager.getApplication().runWriteAction {
-                    VfsUtil.saveText(diagramFile, content)
-                  }
-                  viewer.updatePanel(puml)
-                }
+      .run(
+        object :
+          Task.Backgroundable(
+            project,
+            I18n.message("progress.generating.level0"),
+            false,
+          ) {
+          override fun run(indicator: ProgressIndicator) {
+            indicator.text = I18n.message("progress.generating.level0")
+            val puml = Level0DiagramGenerator().generate(project, options)
+            val content = Level0OptionPanelState.buildPlantarchContent(puml, snapshot)
+            ApplicationManager.getApplication().invokeLater {
+              if (project.isDisposed) return@invokeLater
+              ApplicationManager.getApplication().runWriteAction {
+                VfsUtil.saveText(diagramFile, content)
               }
+              viewer.updatePanel(puml)
             }
-        )
+          }
+        },
+      )
   }
 
   override fun getComponent(): JComponent = panel
