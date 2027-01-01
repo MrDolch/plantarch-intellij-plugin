@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2027-01-01
+
 ### Added
 
 * Level-0 collector *main-method*: classes with a `public static void main(String[])` entry point are shown as provided interfaces. Existing diagrams enable the new collector when re-rendered.
@@ -13,10 +15,7 @@
 ### Improved
 
 * Level-0 diagrams exclude test-scenario dependencies — Gradle test configurations, compiled test classes, and Spring test profiles — so they show the production system boundary only.
-
-### Removed
-
-* Level-0 diagrams no longer use the smetana layout engine; PlantUML's default layout is used instead.
+* Level-0 diagrams use a deterministic left-to-right layout.
 
 ### Fixed
 
