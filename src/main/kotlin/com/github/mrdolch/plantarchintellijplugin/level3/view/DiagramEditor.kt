@@ -1,9 +1,9 @@
-package com.github.mrdolch.plantarchintellijplugin.diagram.view
+package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
-import com.github.mrdolch.plantarchintellijplugin.asm.Containers
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
+import com.github.mrdolch.plantarchintellijplugin.diagram.view.DragScrollPane
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditor
@@ -25,7 +25,7 @@ import javax.swing.border.TitledBorder
 class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase(), FileEditor {
   companion object {
     fun initialPuml(): String =
-        "@startuml\ntitle ${I18n.message("editor.initial.title")} \ncaption ${I18n.message("editor.initial.caption")}\n@enduml\n"
+      "@startuml\ntitle ${I18n.message("editor.initial.title")} \ncaption ${I18n.message("editor.initial.caption")}\n@enduml\n"
   }
 
   private val panel: JPanel
@@ -55,36 +55,39 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
       if (autoRender.isSelected) renderDiagram(true)
     }
     val compileNowButton =
-        JButton(I18n.message("editor.button.clear.cache")).apply { addActionListener {
-          renderDiagram(false) }
+      JButton(I18n.message("editor.button.clear.cache")).apply {
+        addActionListener {
+          renderDiagram(false)
         }
+      }
     val renderNowButton =
-        JButton(I18n.message("editor.button.render.now")).apply { addActionListener { onChange() } }
+      JButton(I18n.message("editor.button.render.now")).apply { addActionListener { onChange() } }
 
     showMethodNamesDropdown =
-        ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
-          selectedItem = optionPanelState.showUseByMethodNames
-          addItemListener {
-            if (syncingUi) return@addItemListener
-            if (
-                history.mutate {
-                  optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
-                }
-            )
-                onChange()
-          }
+      ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
+        selectedItem = optionPanelState.showUseByMethodNames
+        addItemListener {
+          if (syncingUi) return@addItemListener
+          if (
+            history.mutate {
+              optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
+            }
+          )
+            onChange()
         }
+      }
     showPackagesDropdown =
-        ComboBox(ShowPackages.entries.toTypedArray()).apply {
-          selectedItem = optionPanelState.showPackages
-          addItemListener {
-            if (syncingUi) return@addItemListener
-            if (history.mutate { optionPanelState.showPackages = selectedItem as ShowPackages })
-                onChange()
-          }
+      ComboBox(ShowPackages.entries.toTypedArray()).apply {
+        selectedItem = optionPanelState.showPackages
+        addItemListener {
+          if (syncingUi) return@addItemListener
+          if (history.mutate { optionPanelState.showPackages = selectedItem as ShowPackages })
+            onChange()
         }
+      }
     showLibraries =
-        JCheckBox(I18n.message("editor.checkbox.show.libraries"), optionPanelState.showLibraries).apply {
+      JCheckBox(I18n.message("editor.checkbox.show.libraries"), optionPanelState.showLibraries)
+        .apply {
           addActionListener {
             if (syncingUi) return@addActionListener
             if (history.mutate { optionPanelState.showLibraries = isSelected }) onChange()
@@ -92,84 +95,86 @@ class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase()
         }
 
     pngViewerPanel =
-        PngViewerPanel(
-            diagramFile.readText(),
-            project,
-            optionPanel,
-            history,
-            { undo() },
-            { redo() },
-        ) { renderDiagram(true) }
+      PngViewerPanel(
+        diagramFile.readText(),
+        project,
+        optionPanel,
+        history,
+        { undo() },
+        { redo() },
+      ) {
+        renderDiagram(true)
+      }
 
     if (diagramContent.startsWith(initialPuml())) {
       renderDiagram(false)
     } else {
       pngViewerPanel.updatePanel(
-          diagramContent.substringBefore(OptionPanelState.MARKER_STARTCONFIG)
+        diagramContent.substringBefore(OptionPanelState.MARKER_STARTCONFIG),
       )
     }
 
     panel =
-        JPanel(BorderLayout()).apply {
-          val left =
-              DragScrollPane(optionPanel).apply {
-                isVisible = false
-                horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-              }
-          add(left, BorderLayout.WEST)
-          add(
-              DragScrollPane(
-                      JPanel(FlowLayout(FlowLayout.LEFT)).apply {
-                        border = JBUI.Borders.emptyBottom(4)
-                        add(
-                            JButton(I18n.message("editor.button.side.menu")).apply {
-                              addActionListener { left.isVisible = !left.isVisible }
-                            }
-                        )
-                        add(compileNowButton)
-                        add(renderNowButton)
-                        add(
-                            undoButton.apply {
-                              isEnabled = history.canUndo
-                              addActionListener { undo() }
-                            }
-                        )
-                        add(
-                            redoButton.apply {
-                              isEnabled = history.canRedo
-                              addActionListener { redo() }
-                            }
-                        )
-                        add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
-                        add(JLabel(I18n.message("editor.label.show.methods")))
-                        add(showMethodNamesDropdown)
-                        add(JLabel(I18n.message("editor.label.show.packages")))
-                        add(showPackagesDropdown)
-                        add(showLibraries.apply { horizontalTextPosition = SwingConstants.LEFT })
-                      }
-                  )
-                  .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
-              BorderLayout.NORTH,
-          )
-          add(
-              DragScrollPane(pngViewerPanel).apply {
-                border = TitledBorder(I18n.message("editor.tab.dependency.diagram"))
+      JPanel(BorderLayout()).apply {
+        val left =
+          DragScrollPane(optionPanel).apply {
+            isVisible = false
+            horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+          }
+        add(left, BorderLayout.WEST)
+        add(
+          DragScrollPane(
+              JPanel(FlowLayout(FlowLayout.LEFT)).apply {
+                border = JBUI.Borders.emptyBottom(4)
+                add(
+                  JButton(I18n.message("editor.button.side.menu")).apply {
+                    addActionListener { left.isVisible = !left.isVisible }
+                  },
+                )
+                add(compileNowButton)
+                add(renderNowButton)
+                add(
+                  undoButton.apply {
+                    isEnabled = history.canUndo
+                    addActionListener { undo() }
+                  },
+                )
+                add(
+                  redoButton.apply {
+                    isEnabled = history.canRedo
+                    addActionListener { redo() }
+                  },
+                )
+                add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
+                add(JLabel(I18n.message("editor.label.show.methods")))
+                add(showMethodNamesDropdown)
+                add(JLabel(I18n.message("editor.label.show.packages")))
+                add(showPackagesDropdown)
+                add(showLibraries.apply { horizontalTextPosition = SwingConstants.LEFT })
               },
-              BorderLayout.CENTER,
-          )
-        }
+            )
+            .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
+          BorderLayout.NORTH,
+        )
+        add(
+          DragScrollPane(pngViewerPanel).apply {
+            border = TitledBorder(I18n.message("editor.tab.dependency.diagram"))
+          },
+          BorderLayout.CENTER,
+        )
+      }
   }
 
   fun getProjectByName(projectName: String) =
-      ProjectManager.getInstance().openProjects.firstOrNull { it.name == projectName }
-          ?: ProjectManager.getInstance().defaultProject
+    ProjectManager.getInstance().openProjects.firstOrNull { it.name == projectName }
+      ?: ProjectManager.getInstance().defaultProject
 
   private fun getOptionPanelState(diagramContent: String): OptionPanelState =
-      OptionPanelState.fromYaml(
-          diagramContent
-              .substringAfter(OptionPanelState.MARKER_STARTCONFIG)
-              .substringBefore(OptionPanelState.MARKER_ENDCONFIG)
-      )
+    OptionPanelState.fromYaml(
+      diagramContent
+        .substringAfter(OptionPanelState.MARKER_STARTCONFIG)
+        .substringBefore(OptionPanelState.MARKER_ENDCONFIG),
+    )
 
   private fun runOnEdt(modality: ModalityState = ModalityState.any(), action: () -> Unit) {
     val app = ApplicationManager.getApplication()

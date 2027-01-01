@@ -1,4 +1,4 @@
-package com.github.mrdolch.plantarchintellijplugin.diagram.view
+package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 import com.github.mrdolch.plantarchintellijplugin.asm.toMd5
 import java.awt.Rectangle
@@ -15,10 +15,10 @@ import org.w3c.dom.NodeList
 import org.xml.sax.InputSource
 
 data class SvgClassBox(
-    val text: String,
-    val rect: Rectangle,
-    val dataEntity: String? = null,
-    val sourceLine: Int? = null,
+  val text: String,
+  val rect: Rectangle,
+  val dataEntity: String? = null,
+  val sourceLine: Int? = null,
 )
 
 data class SvgLabel(val kind: Kind, val text: String, val rect: Rectangle) {
@@ -33,20 +33,9 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
 
   // Alle Gruppen, die eine Klasse/Entity darstellen
   val groups =
-      xp.compile("//svg:g[contains(concat(' ', normalize-space(@class), ' '), ' entity ')]")
-          .evaluate(doc, XPathConstants.NODESET) as NodeList
-
-  fun Element.attrD(name: String): Double? =
-      getAttribute(name).takeIf { it.isNotBlank() }?.toDoubleOrNull()
-
-  fun firstChildByLocalName(el: Element, local: String): Element? {
-    var c = el.firstChild
-    while (c != null) {
-      if (c is Element && c.localName == local) return c
-      c = c.nextSibling
-    }
-    return null
-  }
+    xp
+      .compile("//svg:g[contains(concat(' ', normalize-space(@class), ' '), ' entity ')]")
+      .evaluate(doc, XPathConstants.NODESET) as NodeList
 
   fun allDescTextsIn(docOrderRoot: Element): List<Element> {
     val out = ArrayList<Element>()
@@ -69,20 +58,12 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
     // und liefert bei Paketen den qualifizierten Namen ("paket..`<alias>`").
     // Gemessen wird der MD5-Alias — das letzte Segment.
     val dataEntity =
-        (g.getAttribute("data-entity").takeIf { it.isNotBlank() }
-            ?: g.getAttribute("data-qualified-name").takeIf { it.isNotBlank() })
-            ?.substringAfterLast('.')
+      (g.getAttribute("data-entity").takeIf { it.isNotBlank() }
+          ?: g.getAttribute("data-qualified-name").takeIf { it.isNotBlank() })
+        ?.substringAfterLast('.')
     val sourceLine = g.getAttribute("data-source-line").toIntOrNull()
 
-    // 1) Box-Rechteck (erster <rect> im <g>)
-    val rectEl = firstChildByLocalName(g, "rect") ?: continue
-    val x = rectEl.attrD("x") ?: continue
-    val y = rectEl.attrD("y") ?: continue
-    val w = rectEl.attrD("width") ?: continue
-    val h = rectEl.attrD("height") ?: continue
-    val rect = Rectangle(x.toInt(), y.toInt(), max(1.0, w).toInt(), max(1.0, h).toInt())
-
-    // 2) Klassennamen finden: alle <text> bis zur ersten <line>; letzter nicht-«…» ist der Name
+    // 1) Klassennamen finden: alle <text> bis zur ersten <line>; letzter nicht-«…» ist der Name
     var firstLine: Element? = null
     run {
       var c: Node? = g.firstChild
@@ -95,59 +76,125 @@ fun collectSvgClassBoxes(svg: String): List<SvgClassBox> {
       }
     }
     val textsBeforeLine: List<Element> =
-        if (firstLine != null) {
-          val collected = ArrayList<Element>()
-          var c: Node? = g.firstChild
-          fun collectTexts(n: Node) {
-            if (n is Element && n.localName == "text") collected += n
-            var k = n.firstChild
-            while (k != null) {
-              collectTexts(k)
-              k = k.nextSibling
-            }
+      if (firstLine != null) {
+        val collected = ArrayList<Element>()
+        var c: Node? = g.firstChild
+        fun collectTexts(n: Node) {
+          if (n is Element && n.localName == "text") collected += n
+          var k = n.firstChild
+          while (k != null) {
+            collectTexts(k)
+            k = k.nextSibling
           }
-          while (c != null && c != firstLine) {
-            if (c is Element) collectTexts(c)
-            c = c.nextSibling
-          }
-          collected
-        } else {
-          allDescTextsIn(g)
         }
+        while (c != null && c != firstLine) {
+          if (c is Element) collectTexts(c)
+          c = c.nextSibling
+        }
+        collected
+      } else {
+        allDescTextsIn(g)
+      }
 
     val titleTextEl: Element? =
-        textsBeforeLine.lastOrNull { el ->
-          val t = el.textContent.orEmpty().trim()
-          t.isNotEmpty() && !t.startsWith("«")
-        } ?: textsBeforeLine.lastOrNull()
+      textsBeforeLine.lastOrNull { el ->
+        val t = el.textContent.orEmpty().trim()
+        t.isNotEmpty() && !t.startsWith("«")
+      } ?: textsBeforeLine.lastOrNull()
 
     val title = titleTextEl?.textContent?.trim().orEmpty()
     if (title.isEmpty()) continue
 
-    result += SvgClassBox(text = title, rect = rect, dataEntity = dataEntity, sourceLine = sourceLine)
+    // 2) Klickbare Region (Box-Rechteck oder Lollipop-Vereinigung)
+    val rect = entityRect(g, titleTextEl) ?: continue
+
+    result +=
+      SvgClassBox(text = title, rect = rect, dataEntity = dataEntity, sourceLine = sourceLine)
   }
   return result
 }
 
-private val DECLARED_NAME =
-    Regex("^(abstract\\s+class|class|interface|enum|annotation|record|object)\\s+([^\\s<{]+)")
+private fun firstChildByLocalName(el: Element, local: String): Element? {
+  var c = el.firstChild
+  while (c != null) {
+    if (c is Element && c.localName == local) return c
+    c = c.nextSibling
+  }
+  return null
+}
 
 /**
- * Findet den vollen Klassennamen zu einer SVG-Entity. Deklarieren alle ShowPackages-Modi
- * die Klassen als `"Kurzname" as <md5>`, ist `data-entity` im SVG immer der md5-Alias —
- * die Auflösung läuft daher in allen Modi über den Alias. Der Abgleich der
- * Deklarationszeile ([puml], [SvgClassBox.sourceLine]) ist nur noch Fallback für alten
- * Dateien, die ohne Aliase erzeugt wurden. Null, wenn nichts passt — dann soll auf
- * [SvgClassBox.text] zurückgefallen werden.
+ * Klickbare Region einer Entity-Gruppe. rect-Entities (Klassen, Komponenten) nutzen ihre Box.
+ * ellipse/circle-Entities — Level-0-Interfaces werden z.B. als Lollipop-Kreis mit separatem Label
+ * gerendert — umfassen die Vereinigung aus Shape und Titeltext, damit auch das Label Rechtsklicks
+ * bekommt.
+ */
+private fun entityRect(g: Element, titleTextEl: Element?): Rectangle? {
+  fun Element.attrD(name: String): Double? =
+    getAttribute(name).takeIf { it.isNotBlank() }?.toDoubleOrNull()
+
+  firstChildByLocalName(g, "rect")?.let { rectEl ->
+    val x = rectEl.attrD("x")
+    val y = rectEl.attrD("y")
+    val w = rectEl.attrD("width")
+    val h = rectEl.attrD("height")
+    if (x != null && y != null && w != null && h != null) {
+      return Rectangle(x.toInt(), y.toInt(), max(1.0, w).toInt(), max(1.0, h).toInt())
+    }
+  }
+
+  val shape =
+    firstChildByLocalName(g, "ellipse") ?: firstChildByLocalName(g, "circle") ?: return null
+  val cx = shape.attrD("cx") ?: return null
+  val cy = shape.attrD("cy") ?: return null
+  val isEllipse = shape.localName == "ellipse"
+  val halfWidth = (if (isEllipse) shape.attrD("rx") else shape.attrD("r")) ?: return null
+  val halfHeight = (if (isEllipse) shape.attrD("ry") else halfWidth) ?: return null
+  val shapeBounds =
+    Rectangle(
+      (cx - halfWidth).toInt(),
+      (cy - halfHeight).toInt(),
+      max(1.0, 2 * halfWidth).toInt(),
+      max(1.0, 2 * halfHeight).toInt(),
+    )
+
+  val t = titleTextEl ?: return shapeBounds
+  val tx = t.attrD("x") ?: return shapeBounds
+  val ty = t.attrD("y") ?: return shapeBounds
+  val fontSize = t.attrD("font-size") ?: 12.0
+  val textWidth = t.attrD("textLength") ?: t.textContent.orEmpty().trim().length * 0.6 * fontSize
+  val textBounds =
+    Rectangle(
+      tx.toInt(),
+      (ty - 0.8 * fontSize).toInt(),
+      max(1.0, textWidth).toInt(),
+      max(1.0, 1.2 * fontSize).toInt(),
+    )
+  return shapeBounds.union(textBounds)
+}
+
+private val DECLARED_NAME =
+  Regex("^(abstract\\s+class|class|interface|enum|annotation|record|object)\\s+([^\\s<{]+)")
+
+/**
+ * Findet den vollen Klassennamen zu einer SVG-Entity. Deklarieren alle ShowPackages-Modi die
+ * Klassen als `"Kurzname" as <md5>`, ist `data-entity` im SVG immer der md5-Alias — die Auflösung
+ * läuft daher in allen Modi über den Alias. Der Abgleich der Deklarationszeile ([puml],
+ * [SvgClassBox.sourceLine]) ist nur noch Fallback für alten Dateien, die ohne Aliase erzeugt
+ * wurden. Null, wenn nichts passt — dann soll auf [SvgClassBox.text] zurückgefallen werden.
  */
 fun resolveSvgClassBox(
-    box: SvgClassBox,
-    classesInDiagram: Collection<String>,
-    puml: String? = null,
+  box: SvgClassBox,
+  classesInDiagram: Collection<String>,
+  puml: String? = null,
 ): String? {
-  box.dataEntity?.let { entity ->
-    classesInDiagram.firstOrNull { it.toMd5() == entity }
-  }?.let { return it }
+  box.dataEntity
+    ?.let { entity ->
+      classesInDiagram.firstOrNull { it.toMd5() == entity }
+    }
+    ?.let {
+      return it
+    }
   if (puml != null && box.sourceLine != null) {
     val line = puml.lineSequence().elementAtOrNull(box.sourceLine)
     val declared = DECLARED_NAME.find(line.orEmpty())?.groupValues?.get(2)
@@ -162,19 +209,19 @@ private fun buildDocAndXPath(svg: String): Pair<org.w3c.dom.Document, javax.xml.
   val dbf = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
   val doc = dbf.newDocumentBuilder().parse(InputSource(StringReader(svg)))
   val xp =
-      XPathFactory.newInstance().newXPath().apply {
-        namespaceContext =
-            object : NamespaceContext {
-              override fun getNamespaceURI(prefix: String?) =
-                  if (prefix == "svg") "http://www.w3.org/2000/svg" else XMLConstants.NULL_NS_URI
+    XPathFactory.newInstance().newXPath().apply {
+      namespaceContext =
+        object : NamespaceContext {
+          override fun getNamespaceURI(prefix: String?) =
+            if (prefix == "svg") "http://www.w3.org/2000/svg" else XMLConstants.NULL_NS_URI
 
-              override fun getPrefix(namespaceURI: String?) =
-                  if (namespaceURI == "http://www.w3.org/2000/svg") "svg" else null
+          override fun getPrefix(namespaceURI: String?) =
+            if (namespaceURI == "http://www.w3.org/2000/svg") "svg" else null
 
-              override fun getPrefixes(namespaceURI: String?) =
-                  (getPrefix(namespaceURI)?.let { listOf(it) } ?: emptyList()).iterator()
-            }
-      }
+          override fun getPrefixes(namespaceURI: String?) =
+            (getPrefix(namespaceURI)?.let { listOf(it) } ?: emptyList()).iterator()
+        }
+    }
   return doc to xp
 }
 
@@ -185,8 +232,9 @@ fun collectSvgTitleAndCaption(svg: String): List<SvgLabel> {
   val svgWidth = readSvgWidth(doc) ?: 0.0
 
   fun selectGroup(classToken: String): Element? =
-      (xp.compile("//svg:g[contains(concat(' ', normalize-space(@class), ' '), ' $classToken ')]")
-          .evaluate(doc, XPathConstants.NODE) as? Element)
+    (xp
+      .compile("//svg:g[contains(concat(' ', normalize-space(@class), ' '), ' $classToken ')]")
+      .evaluate(doc, XPathConstants.NODE) as? Element)
 
   val out = mutableListOf<SvgLabel>()
   listOf("title" to SvgLabel.Kind.TITLE, "caption" to SvgLabel.Kind.CAPTION).forEach { (cls, kind)
@@ -206,7 +254,7 @@ fun collectSvgTitleAndCaption(svg: String): List<SvgLabel> {
 private fun estimateGroupYBounds(g: Element): Triple<String, Double, Double>? {
   // 1) Falls im group ein <rect> existiert, nehmen wir dessen y/height (häufig bei Themes)
   fun Element.attrD(name: String) =
-      getAttribute(name).takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull()
+    getAttribute(name).takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull()
 
   var c: Node? = g.firstChild
   while (c != null) {
@@ -237,12 +285,12 @@ private fun estimateGroupYBounds(g: Element): Triple<String, Double, Double>? {
 
   fun Element.fontSize(): Double? {
     getAttribute("font-size")
-        .takeIf { it.isNotBlank() }
-        ?.removeSuffix("px")
-        ?.toDoubleOrNull()
-        ?.let {
-          return it
-        }
+      .takeIf { it.isNotBlank() }
+      ?.removeSuffix("px")
+      ?.toDoubleOrNull()
+      ?.let {
+        return it
+      }
     val style = getAttribute("style")
     if (style.isNotBlank()) {
       style.split(';').forEach {
@@ -260,7 +308,7 @@ private fun estimateGroupYBounds(g: Element): Triple<String, Double, Double>? {
 
   texts.forEach { t ->
     val yBase =
-        t.getAttribute("y").takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull() ?: 0.0
+      t.getAttribute("y").takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull() ?: 0.0
     val fs = t.fontSize() ?: 12.0
     val yTop = yBase - 0.8 * fs // grobe Annäherung: Baseline – Ascender
     val yBottom = yTop + fs
@@ -271,13 +319,13 @@ private fun estimateGroupYBounds(g: Element): Triple<String, Double, Double>? {
     while (s != null) {
       if (s is Element && s.localName == "tspan") {
         val tyBase =
-            s.getAttribute("y").takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull()
-                ?: yBase
+          s.getAttribute("y").takeIf { it.isNotBlank() }?.removeSuffix("px")?.toDoubleOrNull()
+            ?: yBase
         val tfs =
-            s.getAttribute("font-size")
-                .takeIf { it.isNotBlank() }
-                ?.removeSuffix("px")
-                ?.toDoubleOrNull() ?: fs
+          s.getAttribute("font-size")
+            .takeIf { it.isNotBlank() }
+            ?.removeSuffix("px")
+            ?.toDoubleOrNull() ?: fs
         val tt = tyBase - 0.8 * tfs
         minYTop = kotlin.math.min(minYTop, tt)
         maxYBottom = kotlin.math.max(maxYBottom, tt + tfs)

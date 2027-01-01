@@ -7,8 +7,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
 class ConfigurationTest :
-    StringSpec({
-
+  StringSpec(
+    {
       "default showMethodNames is FOCUSED_ONLY" {
         val config = Configuration()
         config.showMethodNames shouldBe UseByMethodNames.FOCUSED_ONLY
@@ -69,4 +69,5 @@ class ConfigurationTest :
         config1.showPackages = ShowPackages.FLAT
         config2.showPackages shouldBe ShowPackages.NONE
       }
-    })
+    },
+  )

@@ -13,7 +13,7 @@ import kotlin.use
 data class Container(val name: String, val id: String = name.toMd5())
 
 fun String.toMd5(): String =
-    MessageDigest.getInstance("MD5").digest(toByteArray()).joinToString("") { "%02x".format(it) }
+  MessageDigest.getInstance("MD5").digest(toByteArray()).joinToString("") { "%02x".format(it) }
 
 class Containers {
   companion object {
@@ -35,9 +35,9 @@ class Containers {
   fun getContainerOfClass(fullname: String) = klassenZuContainer.getOrDefault(fullname, UNKNOWN)
 
   fun getOrCreateKlasse(container: Container, fullname: String, klassenart: Klassenart): Klasse =
-      containerToKlasse
-          .computeIfAbsent(container) { mutableMapOf() }
-          .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
+    containerToKlasse
+      .computeIfAbsent(container) { mutableMapOf() }
+      .computeIfAbsent(fullname) { Klasse(container, fullname, klassenart) }
 
   fun markEnumOwner(internalName: String) {
     enumOwners += internalName
@@ -47,11 +47,11 @@ class Containers {
 
   fun addLibrary(path: Path) {
     val name =
-        when {
-          path.toString().endsWith(".jar") -> path.last().name
-          path.toString().contains("!") -> "jrt.jar"
-          else -> path.name
-        }
+      when {
+        path.toString().endsWith(".jar") -> path.last().name
+        path.toString().contains("!") -> "jrt.jar"
+        else -> path.name
+      }
     val container = nameZuContainer.computeIfAbsent(name) { Container(name) }
 
     // Track jar paths for findJarsContainingClasses optimization
@@ -66,25 +66,26 @@ class Containers {
   }
 
   private fun listClassesFromDirectory(path: Path): List<String> =
-      Files.walk(path).use { stream ->
-        stream
-            .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
-            .sorted()
-            .map { clazz ->
-              val rel = path.relativize(clazz).toString()
-              rel.removeSuffix(".class") // Klasse ohne Endung
-                  .replace('/', '.') // Pakettrenner
-                  .replace('\\', '.') // Windows
-            }
-            .filter { it != "module-info" }
-            .toList()
-      }
+    Files.walk(path).use { stream ->
+      stream
+        .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+        .sorted()
+        .map { clazz ->
+          val rel = path.relativize(clazz).toString()
+          rel
+            .removeSuffix(".class") // Klasse ohne Endung
+            .replace('/', '.') // Pakettrenner
+            .replace('\\', '.') // Windows
+        }
+        .filter { it != "module-info" }
+        .toList()
+    }
 
   fun listClassesFromIdeaBangPath(ideaPath: Path): List<String> {
     val bang = "!/"
     if (!ideaPath.toString().contains(bang)) {
       return if (ideaPath.extension == "jar" || ideaPath.extension == "zip")
-          listClassesFromJar(ideaPath.toString())
+        listClassesFromJar(ideaPath.toString())
       else emptyList()
     }
     val (left, right) = ideaPath.toString().split(bang, limit = 2)
@@ -103,17 +104,17 @@ class Containers {
   private fun listClassesFromJrt(module: String, subdir: String): List<String> {
     FileSystems.newFileSystem(URI.create("jrt:/"), emptyMap<String, Any>()).use { jrt ->
       val base =
-          if (subdir.isEmpty()) jrt.getPath("modules", module)
-          else jrt.getPath("modules", module, subdir)
+        if (subdir.isEmpty()) jrt.getPath("modules", module)
+        else jrt.getPath("modules", module, subdir)
 
       if (!Files.exists(base)) return emptyList()
       return Files.walk(base).use { paths ->
         paths
-            .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
-            .sorted()
-            .map { base.relativize(it).toString().removeSuffix(".class").replace('/', '.') }
-            .filter { it != "module-info" }
-            .toList()
+          .filter { Files.isRegularFile(it) && it.toString().endsWith(".class") }
+          .sorted()
+          .map { base.relativize(it).toString().removeSuffix(".class").replace('/', '.') }
+          .filter { it != "module-info" }
+          .toList()
       }
     }
   }
@@ -121,12 +122,13 @@ class Containers {
   private fun listClassesFromJar(jarPath: String, inside: String = ""): List<String> {
     ZipFile(jarPath).use { zip ->
       val prefix = if (inside.isBlank()) "" else inside.trimEnd('/') + "/"
-      return zip.entries()
-          .asSequence()
-          .filter { !it.isDirectory && it.name.endsWith(".class") && it.name.startsWith(prefix) }
-          .map { it.name.removePrefix(prefix).removeSuffix(".class").replace('/', '.') }
-          .filter { it != "module-info" }
-          .toList()
+      return zip
+        .entries()
+        .asSequence()
+        .filter { !it.isDirectory && it.name.endsWith(".class") && it.name.startsWith(prefix) }
+        .map { it.name.removePrefix(prefix).removeSuffix(".class").replace('/', '.') }
+        .filter { it != "module-info" }
+        .toList()
     }
   }
 }

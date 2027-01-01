@@ -1,4 +1,4 @@
-package com.github.mrdolch.plantarchintellijplugin.diagram.view
+package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
@@ -6,25 +6,26 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class StateHistoryTest :
-    StringSpec({
+  StringSpec(
+    {
       fun state(title: String = "Anfang") =
-          OptionPanelState(
-              projectName = "Test",
-              libraryPaths = emptySet(),
-              classPaths = emptySet(),
-              classesToAnalyze = mutableSetOf("A"),
-              classesInDiagram = mutableSetOf("A"),
-              classesToHide = mutableSetOf(),
-              targetPumlFile = "n/a",
-              showPackages = ShowPackages.NONE,
-              librariesToHide = mutableSetOf(),
-              librariesDiscovered = mutableSetOf(),
-              title = title,
-              description = "Description",
-              showUseByMethodNames = UseByMethodNames.NONE,
-              plamtumlInlineOptions = "",
-              markerClasses = mutableSetOf(),
-          )
+        OptionPanelState(
+          projectName = "Test",
+          libraryPaths = emptySet(),
+          classPaths = emptySet(),
+          classesToAnalyze = mutableSetOf("A"),
+          classesInDiagram = mutableSetOf("A"),
+          classesToHide = mutableSetOf(),
+          targetPumlFile = "n/a",
+          showPackages = ShowPackages.NONE,
+          librariesToHide = mutableSetOf(),
+          librariesDiscovered = mutableSetOf(),
+          title = title,
+          description = "Description",
+          showUseByMethodNames = UseByMethodNames.NONE,
+          plamtumlInlineOptions = "",
+          markerClasses = mutableSetOf(),
+        )
 
       "records a change and returns the previous state on undo" {
         val s = state()
@@ -110,4 +111,5 @@ class StateHistoryTest :
         history.undo() shouldBe null
         history.redo() shouldBe null
       }
-    })
+    },
+  )

@@ -1,12 +1,12 @@
-package com.github.mrdolch.plantarchintellijplugin.diagram.view
+package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 /**
- * Undo/Redo-Historie für den Diagramm-Zustand. Die Snapshots sind tiefe
- * Kopien, weil [OptionPanelState] veränderbare Collections enthält.
+ * Undo/Redo-Historie für den Diagramm-Zustand. Die Snapshots sind tiefe Kopien, weil
+ * [OptionPanelState] veränderbare Collections enthält.
  */
 class StateHistory(
-    private val state: OptionPanelState,
-    private val capacity: Int = DEFAULT_CAPACITY,
+  private val state: OptionPanelState,
+  private val capacity: Int = DEFAULT_CAPACITY,
 ) {
   private val undoStack = ArrayDeque<OptionPanelState>()
   private val redoStack = ArrayDeque<OptionPanelState>()
@@ -36,21 +36,24 @@ class StateHistory(
     return next
   }
 
-  val canUndo: Boolean get() = undoStack.isNotEmpty()
-  val canRedo: Boolean get() = redoStack.isNotEmpty()
+  val canUndo: Boolean
+    get() = undoStack.isNotEmpty()
+
+  val canRedo: Boolean
+    get() = redoStack.isNotEmpty()
 
   companion object {
     const val DEFAULT_CAPACITY = 50
   }
 
   private fun OptionPanelState.copyForHistory(): OptionPanelState =
-      copy(
-          classesInDiagram = classesInDiagram.toMutableSet(),
-          classesToAnalyze = classesToAnalyze.toMutableSet(),
-          classesToHide = classesToHide.toMutableSet(),
-          librariesToHide = librariesToHide.toMutableSet(),
-          librariesDiscovered = librariesDiscovered.toMutableSet(),
-          markerClasses = markerClasses.toMutableSet(),
-          showDependencies = showDependencies.copy(),
-      )
+    copy(
+      classesInDiagram = classesInDiagram.toMutableSet(),
+      classesToAnalyze = classesToAnalyze.toMutableSet(),
+      classesToHide = classesToHide.toMutableSet(),
+      librariesToHide = librariesToHide.toMutableSet(),
+      librariesDiscovered = librariesDiscovered.toMutableSet(),
+      markerClasses = markerClasses.toMutableSet(),
+      showDependencies = showDependencies.copy(),
+    )
 }

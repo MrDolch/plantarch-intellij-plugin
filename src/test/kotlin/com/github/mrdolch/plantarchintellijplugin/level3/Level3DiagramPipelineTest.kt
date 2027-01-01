@@ -12,11 +12,12 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
 
 /**
- * End-to-End-Tests der Level-3-Pipeline über [Asm.renderDiagram] mit
- * per ASM erzeugten Class-Dateien in einem temporären Verzeichnis.
+ * End-to-End-Tests der Level-3-Pipeline über [Asm.renderDiagram] mit per ASM erzeugten
+ * Class-Dateien in einem temporären Verzeichnis.
  */
 class Level3DiagramPipelineTest :
-    StringSpec({
+  StringSpec(
+    {
 
       /** Erzeugt eine leere Klasse (kein Member) und legt sie als .class ab. */
       fun emptyClassDir(className: String, access: Int): Path {
@@ -38,20 +39,21 @@ class Level3DiagramPipelineTest :
         val dir = emptyClassDir("EdgelessMarker", Opcodes.ACC_PUBLIC or Opcodes.ACC_INTERFACE)
 
         val parameters =
-            Parameters(
-                title = null,
-                caption = null,
-                classesToAnalyze = setOf("EdgelessMarker"),
-                libraryPaths = emptySet(),
-                classPaths = setOf(dir),
-                targetPumlFile = "",
-                plantumlInlineOptions = "",
-                dependencyTypes = DepKind.entries.toSet(),
-            )
+          Parameters(
+            title = null,
+            caption = null,
+            classesToAnalyze = setOf("EdgelessMarker"),
+            libraryPaths = emptySet(),
+            classPaths = setOf(dir),
+            targetPumlFile = "",
+            plantumlInlineOptions = "",
+            dependencyTypes = DepKind.entries.toSet(),
+          )
 
         val result = Asm.renderDiagram(parameters)
 
         result.classesInDiagram shouldContain "EdgelessMarker"
         result.plantUml shouldContain "interface \"EdgelessMarker\""
       }
-    })
+    },
+  )
