@@ -16,13 +16,12 @@ import java.awt.Font
 import javax.swing.*
 
 internal class ConfigurationPanel(private val project: Project) :
-    BaseConfigurable(), SearchableConfigurable {
+  BaseConfigurable(), SearchableConfigurable {
   private val panel: JPanel = JPanel()
   private val showMethodNamesDropdown = ComboBox(UseByMethodNames.entries.toTypedArray())
   private val showPackagesDropdown = ComboBox(ShowPackages.entries.toTypedArray())
   private val plantumlOptions: JTextArea = JTextArea()
   private val markerClasses: JTextArea = JTextArea()
-
 
   override fun getId(): String {
     return "plantarch-live-analyzer.settings"
@@ -38,7 +37,6 @@ internal class ConfigurationPanel(private val project: Project) :
     configuration.showPackages = showPackagesDropdown.selectedItem as ShowPackages
     configuration.plantumlOptions = plantumlOptions.text
     configuration.markerClasses = markerClasses.text
-
   }
 
   override fun reset() {
@@ -54,9 +52,9 @@ internal class ConfigurationPanel(private val project: Project) :
   override fun isModified(): Boolean {
     val configuration = project.getService(PersistConfigurationService::class.java).state
     return plantumlOptions.text != configuration.plantumlOptions ||
-        markerClasses.text != configuration.markerClasses ||
-        showMethodNamesDropdown.selectedItem != configuration.showMethodNames ||
-        showPackagesDropdown.selectedItem != configuration.showPackages
+      markerClasses.text != configuration.markerClasses ||
+      showMethodNamesDropdown.selectedItem != configuration.showMethodNames ||
+      showPackagesDropdown.selectedItem != configuration.showPackages
   }
 
   override fun createComponent(): JComponent {
@@ -65,20 +63,20 @@ internal class ConfigurationPanel(private val project: Project) :
     markerClasses.setFont(monospacedFont)
 
     val plantumlOptionsPane =
-        JBScrollPane(
-                plantumlOptions,
-                JScrollPane.VERTICAL_SCROLLBAR_ALWAYS,
-                JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS,
-            )
-            .apply { preferredSize = Dimension(preferredSize.width, 450) }
+      JBScrollPane(
+          plantumlOptions,
+          JScrollPane.VERTICAL_SCROLLBAR_ALWAYS,
+          JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS,
+        )
+        .apply { preferredSize = Dimension(preferredSize.width, 450) }
 
     val markerClassesPane =
-        JBScrollPane(
-                markerClasses,
-                JScrollPane.VERTICAL_SCROLLBAR_ALWAYS,
-                JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS,
-            )
-            .apply { preferredSize = Dimension(preferredSize.width, 150) }
+      JBScrollPane(
+          markerClasses,
+          JScrollPane.VERTICAL_SCROLLBAR_ALWAYS,
+          JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS,
+        )
+        .apply { preferredSize = Dimension(preferredSize.width, 150) }
 
     panel.layout = GridLayoutManager(10, 2, JBUI.emptyInsets(), -1, -1)
     var currentRow = 0
@@ -94,36 +92,36 @@ internal class ConfigurationPanel(private val project: Project) :
   }
 
   private fun left(row: Int) =
-      GridConstraints(
-          row,
-          0,
-          1,
-          1,
-          GridConstraints.ANCHOR_WEST,
-          GridConstraints.FILL_NONE,
-          GridConstraints.SIZEPOLICY_FIXED,
-          GridConstraints.SIZEPOLICY_FIXED,
-          null,
-          null,
-          null,
-          0,
-          false,
-      )
+    GridConstraints(
+      row,
+      0,
+      1,
+      1,
+      GridConstraints.ANCHOR_WEST,
+      GridConstraints.FILL_NONE,
+      GridConstraints.SIZEPOLICY_FIXED,
+      GridConstraints.SIZEPOLICY_FIXED,
+      null,
+      null,
+      null,
+      0,
+      false,
+    )
 
   private fun right(row: Int, minimumSize: Dimension? = null) =
-      GridConstraints(
-          row,
-          1,
-          1,
-          1,
-          GridConstraints.ANCHOR_WEST,
-          GridConstraints.FILL_HORIZONTAL,
-          GridConstraints.SIZEPOLICY_CAN_GROW,
-          GridConstraints.SIZEPOLICY_CAN_GROW,
-          minimumSize,
-          null,
-          null,
-          0,
-          false,
-      )
+    GridConstraints(
+      row,
+      1,
+      1,
+      1,
+      GridConstraints.ANCHOR_WEST,
+      GridConstraints.FILL_HORIZONTAL,
+      GridConstraints.SIZEPOLICY_CAN_GROW,
+      GridConstraints.SIZEPOLICY_CAN_GROW,
+      minimumSize,
+      null,
+      null,
+      0,
+      false,
+    )
 }

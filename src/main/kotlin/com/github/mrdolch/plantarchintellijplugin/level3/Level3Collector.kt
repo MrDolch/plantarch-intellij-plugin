@@ -1,11 +1,11 @@
 package com.github.mrdolch.plantarchintellijplugin.level3
 
 /**
- * Ein Level-3-Collector liefert Klassen-Abhängigkeiten aus einer bestimmten
- * Quelle (aktuell: ASM-Bytecode).
+ * Ein Level-3-Collector liefert Klassen-Abhängigkeiten aus einer bestimmten Quelle (aktuell:
+ * ASM-Bytecode).
  *
- * Neue Quellen (PSI, Build-Dateien, ...) lassen sich als weitere Collectors
- * hinzufügen, ohne Cleaner, Renderer oder Pipeline anzupassen.
+ * Neue Quellen (PSI, Build-Dateien, ...) lassen sich als weitere Collectors hinzufügen, ohne
+ * Cleaner, Renderer oder Pipeline anzupassen.
  */
 interface Level3Collector {
   val id: String
@@ -20,8 +20,8 @@ interface Level3Collector {
   fun collect(request: Level3AnalysisRequest): Level3ClassModel
 
   /**
-   * Ist dieser Collector für die aktuelle Anfrage relevant?
-   * (z.B. nur wenn kompilierter Bytecode bzw. Library-Pfade vorhanden sind)
+   * Ist dieser Collector für die aktuelle Anfrage relevant? (z.B. nur wenn kompilierter Bytecode
+   * bzw. Library-Pfade vorhanden sind)
    */
   fun isApplicable(request: Level3AnalysisRequest): Boolean
 }

@@ -20,9 +20,8 @@ interface Level0Collector {
 }
 
 /**
- * Optional extension for collectors that can work on a [Level0ProjectContext]
- * directly. This keeps collectors independent from the IntelliJ [Project] API
- * and makes them easy to test and reuse.
+ * Optional extension for collectors that can work on a [Level0ProjectContext] directly. This keeps
+ * collectors independent from the IntelliJ [Project] API and makes them easy to test and reuse.
  */
 interface ContextLevel0Collector : Level0Collector {
   fun collect(context: Level0ProjectContext, cache: AnalysisCache): Level0Model
@@ -30,8 +29,7 @@ interface ContextLevel0Collector : Level0Collector {
   fun isApplicable(context: Level0ProjectContext): Boolean
 
   override fun collect(project: Project, cache: AnalysisCache): Level0Model =
-      collect(project.toLevel0Context(), cache)
+    collect(project.toLevel0Context(), cache)
 
-  override fun isApplicable(project: Project): Boolean =
-      isApplicable(project.toLevel0Context())
+  override fun isApplicable(project: Project): Boolean = isApplicable(project.toLevel0Context())
 }

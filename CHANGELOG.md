@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2027-01-01
+
+### Added
+
+* Level-0 collector *main-method*: classes with a `public static void main(String[])` entry point are shown as provided interfaces. Existing diagrams enable the new collector when re-rendered.
+* Level-0 collector *plugin-extensions*: the actions and extension points declared in the project's `plugin.xml` are shown as provided interfaces.
+* Right-click drill-down to Level-3: right-clicking an interface in the Level-0 diagram offers a menu item that creates and opens a new Level-3 class diagram for that class.
+
+### Improved
+
+* Level-0 diagrams exclude test-scenario dependencies — Gradle test configurations, compiled test classes, and Spring test profiles — so they show the production system boundary only.
+* Level-0 diagrams use a deterministic left-to-right layout.
+
+### Fixed
+
+* DatabaseCollector no longer reports its own JDBC URL pattern as a discovered database.
+* When Level-3 compilation fails, focus stays in the diagram editor instead of jumping to the class with the error.
+
 ## [0.3.1] - 2026-12-30
 
 ### Added

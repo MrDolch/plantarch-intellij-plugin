@@ -10,5 +10,5 @@ object I18n : DynamicBundle(BUNDLE) {
 
   @JvmStatic
   fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any): String =
-      getMessage(key, *params)
+    getMessage(key, *params)
 }

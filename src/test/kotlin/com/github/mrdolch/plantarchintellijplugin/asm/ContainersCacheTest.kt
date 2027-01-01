@@ -1,15 +1,13 @@
 package com.github.mrdolch.plantarchintellijplugin.asm
 
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import java.nio.file.Path
-import java.nio.file.Paths
 
 class ContainersCacheTest :
-    StringSpec({
-
+  StringSpec(
+    {
       "get returns same instance for same paths" {
         // Verwende echte Pfade aus dem Build-Verzeichnis
         val libraryPaths = setOf(Path.of("build/classes/kotlin/main"))
@@ -85,12 +83,12 @@ class ContainersCacheTest :
 
         // Mehrere Threads sollten die gleiche Instanz erhalten
         val threads =
-            (1..10).map {
-              Thread {
-                val containers = ContainersCache.get(libraryPaths, classPaths)
-                containers shouldNotBe null
-              }
+          (1..10).map {
+            Thread {
+              val containers = ContainersCache.get(libraryPaths, classPaths)
+              containers shouldNotBe null
             }
+          }
 
         threads.forEach { it.start() }
         threads.forEach { it.join() }
@@ -99,4 +97,5 @@ class ContainersCacheTest :
         val containers = ContainersCache.get(libraryPaths, classPaths)
         containers shouldNotBe null
       }
-    })
+    },
+  )

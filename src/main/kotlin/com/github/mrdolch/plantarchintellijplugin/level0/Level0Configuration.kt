@@ -5,7 +5,6 @@ import java.nio.file.Path
 
 /**
  * Optional configuration in `plantarch-level0.yml`:
- *
  * ```yaml
  * level0:
  *   collectors:
@@ -18,11 +17,11 @@ import java.nio.file.Path
  * ```
  */
 data class Level0Configuration(
-    val collectors: Map<String, CollectorConfig> = emptyMap(),
+  val collectors: Map<String, CollectorConfig> = emptyMap(),
 ) {
   data class CollectorConfig(
-      val enabled: Boolean = true,
-      val exclude: List<String> = emptyList(),
+    val enabled: Boolean = true,
+    val exclude: List<String> = emptyList(),
   )
 
   fun isEnabled(collectorId: String): Boolean = collectors[collectorId]?.enabled ?: true
@@ -32,12 +31,11 @@ data class Level0Configuration(
   fun isExcluded(collectorId: String, element: ModelElement): Boolean {
     val patterns = excludes(collectorId).filter { it.isNotBlank() }
     if (patterns.isEmpty()) return false
-    val values =
-        buildList {
-          add(element.id)
-          add(element.name)
-          element.metadata.values.forEach { value -> value?.toString()?.let(::add) }
-        }
+    val values = buildList {
+      add(element.id)
+      add(element.name)
+      element.metadata.values.forEach { value -> value?.toString()?.let(::add) }
+    }
     return patterns.any { pattern ->
       values.any { value -> value.contains(pattern, ignoreCase = true) }
     }
@@ -48,16 +46,16 @@ data class Level0Configuration(
 
     fun load(baseDir: Path): Level0Configuration {
       val file =
-          listOf("plantarch-level0.yml", "plantarch-level0.yaml")
-              .map { baseDir.resolve(it) }
-              .firstOrNull { Files.isRegularFile(it) } ?: return EMPTY
+        listOf("plantarch-level0.yml", "plantarch-level0.yaml")
+          .map { baseDir.resolve(it) }
+          .firstOrNull { Files.isRegularFile(it) } ?: return EMPTY
       return parse(Files.readString(file))
     }
 
     internal fun parse(content: String): Level0Configuration {
       data class Builder(
-          var enabled: Boolean = true,
-          val exclude: MutableList<String> = mutableListOf(),
+        var enabled: Boolean = true,
+        val exclude: MutableList<String> = mutableListOf(),
       )
 
       val builders = linkedMapOf<String, Builder>()
@@ -125,17 +123,17 @@ data class Level0Configuration(
           val value = text.substringAfter(':', "").trim()
           when (key) {
             "enabled" ->
-                builders.getOrPut(currentId!!) { Builder() }.enabled =
-                    !value.equals("false", ignoreCase = true)
+              builders.getOrPut(currentId!!) { Builder() }.enabled =
+                !value.equals("false", ignoreCase = true)
             "exclude" -> {
               inExclude = true
               val inline = value.removePrefix("[").removeSuffix("]").trim()
               if (inline.isNotEmpty()) {
                 inline
-                    .split(',')
-                    .map { unquote(it.trim()) }
-                    .filter { it.isNotBlank() }
-                    .forEach { builders.getOrPut(currentId!!) { Builder() }.exclude += it }
+                  .split(',')
+                  .map { unquote(it.trim()) }
+                  .filter { it.isNotBlank() }
+                  .forEach { builders.getOrPut(currentId!!) { Builder() }.exclude += it }
               }
             }
           }
@@ -143,13 +141,13 @@ data class Level0Configuration(
       }
 
       return Level0Configuration(
-          builders.mapValues { (_, builder) ->
-            CollectorConfig(enabled = builder.enabled, exclude = builder.exclude.toList())
-          }
+        builders.mapValues { (_, builder) ->
+          CollectorConfig(enabled = builder.enabled, exclude = builder.exclude.toList())
+        },
       )
     }
 
     private fun unquote(value: String): String =
-        value.trim().removeSurrounding("\"").removeSurrounding("'")
+      value.trim().removeSurrounding("\"").removeSurrounding("'")
   }
 }
