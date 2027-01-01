@@ -17,6 +17,7 @@ import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.awt.event.MouseMotionAdapter
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -49,6 +50,16 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
   init {
     layout = BorderLayout()
     installPopupHandlers()
+    addMouseMotionListener(
+      object : MouseMotionAdapter() {
+        override fun mouseMoved(e: MouseEvent) {
+          val overElement = svgClassBoxes.any { it.rect.contains(e.point) }
+          cursor =
+            if (overElement) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            else Cursor.getDefaultCursor()
+        }
+      },
+    )
     updatePanel(puml)
   }
 
@@ -98,16 +109,21 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
     if (::image.isInitialized) g.drawImage(image, 0, 0, this)
   }
 
+  override fun getToolTipText(e: MouseEvent): String? {
+    val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) } ?: return null
+    return if (box.dataEntity?.let { classAliases[it] } != null) {
+      I18n.message("level0.tooltip.drilldown", box.text)
+    } else {
+      I18n.message("level0.tooltip.element.options")
+    }
+  }
+
   private fun installPopupHandlers() {
     addMouseListener(
       object : MouseAdapter() {
         override fun mousePressed(e: MouseEvent) = maybeShowPopup(e)
 
         override fun mouseReleased(e: MouseEvent) = maybeShowPopup(e)
-
-        override fun mouseMoved(e: MouseEvent) {
-          cursor = Cursor.getDefaultCursor()
-        }
 
         private fun maybeShowPopup(e: MouseEvent) {
           if (!e.isPopupTrigger) return
