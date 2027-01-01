@@ -25,34 +25,34 @@ object JumpToLibrary {
     // 2) Falls .jar → auf den JAR-Root (jar://…!/) mappen,
     //    sonst Ordner/Datei direkt verwenden.
     val target: VirtualFile =
-        when {
-          local.isDirectory -> local
-          FileTypeRegistry.getInstance().isFileOfType(local, ArchiveFileType.INSTANCE) ->
-              jarFs.getJarRootForLocalFile(
-                  local
-              )
-          else -> local
-        } ?: return
+      when {
+        local.isDirectory -> local
+        FileTypeRegistry.getInstance().isFileOfType(local, ArchiveFileType.INSTANCE) ->
+          jarFs.getJarRootForLocalFile(
+            local,
+          )
+        else -> local
+      } ?: return
 
     // 3) PSI-Element besorgen und im Project View selektieren
     val psi =
-        PsiManager.getInstance(project).let {
-          if (target.isDirectory) it.findDirectory(target) else it.findFile(target)
-        } ?: return
+      PsiManager.getInstance(project).let {
+        if (target.isDirectory) it.findDirectory(target) else it.findFile(target)
+      } ?: return
 
     ApplicationManager.getApplication().invokeLater {
       val pv = ProjectView.getInstance(project)
       ToolWindowManager.Companion.getInstance(project)
-          .getToolWindow(ToolWindowId.PROJECT_VIEW)
-          ?.activate(
-              {
-                try {
-                  pv.changeView(ProjectViewPane.ID)
-                } catch (_: Throwable) {}
-                pv.selectPsiElement(psi, true)
-              },
-              true,
-          )
+        .getToolWindow(ToolWindowId.PROJECT_VIEW)
+        ?.activate(
+          {
+            try {
+              pv.changeView(ProjectViewPane.ID)
+            } catch (_: Throwable) {}
+            pv.selectPsiElement(psi, true)
+          },
+          true,
+        )
     }
   }
 }

@@ -12,7 +12,8 @@ import java.util.Properties
 import java.util.ResourceBundle
 
 class I18nTest :
-    StringSpec({
+  StringSpec(
+    {
       fun keys(resource: String): Map<String, String> {
         val properties = Properties()
         I18n::class.java.classLoader.getResourceAsStream(resource)!!.use { stream ->
@@ -33,21 +34,21 @@ class I18nTest :
         val placeholder = Regex("\\{\\d+\\}")
         base.forEach { (key, value) ->
           placeholder.findAll(value).map { it.value }.toSet() shouldBe
-              placeholder.findAll(german.getValue(key)).map { it.value }.toSet()
+            placeholder.findAll(german.getValue(key)).map { it.value }.toSet()
         }
       }
 
       "I18n resolves default messages and substitutes parameters" {
         I18n.message("action.PlantArch.ShowDiagram.text") shouldBe
-            base.getValue("action.PlantArch.ShowDiagram.text")
+          base.getValue("action.PlantArch.ShowDiagram.text")
         I18n.message("editor.default.title", "Foo") shouldBe
-            base.getValue("editor.default.title").replace("{0}", "Foo")
+          base.getValue("editor.default.title").replace("{0}", "Foo")
       }
 
       "German bundle is resolved for the German locale" {
         val germanBundle = ResourceBundle.getBundle("messages.i18n", Locale.GERMAN)
         germanBundle.getString("action.PlantArch.ShowDiagram.text") shouldBe
-            german.getValue("action.PlantArch.ShowDiagram.text")
+          german.getValue("action.PlantArch.ShowDiagram.text")
       }
 
       "every action id in plugin.xml has an action.<id>.text bundle key" {
@@ -60,4 +61,5 @@ class I18nTest :
           base.keys shouldContain "action.$id.text"
         }
       }
-    })
+    },
+  )
