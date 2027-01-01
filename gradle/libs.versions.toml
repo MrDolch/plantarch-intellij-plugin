@@ -7,6 +7,7 @@ intelliJPlatform = "2.20.1"
 kotlin = "2.4.10"
 kover = "0.9.11"
 qodana = "2026.3.4"
+spotless = "8.12.0"
 
 [libraries]
 
@@ -16,3 +17,4 @@ intelliJPlatform = { id = "org.jetbrains.intellij.platform", version.ref = "inte
 kotlin = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 qodana = { id = "org.jetbrains.qodana", version.ref = "qodana" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

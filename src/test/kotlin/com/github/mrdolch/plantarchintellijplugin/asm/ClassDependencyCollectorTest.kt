@@ -5,33 +5,30 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.nio.file.Files
+import java.nio.file.Path
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Handle
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
-import java.nio.file.Files
-import java.nio.file.Path
 
 /**
- * Lädt die kompilierten Fixtures von Disk und prüft, was der Collector
- * extrahiert: Member-Notation (UML-Marker/-Annotationen) und die
- * Abhängigkeits-Kanten zwischen den Fixture-Klassen.
+ * Lädt die kompilierten Fixtures von Disk und prüft, was der Collector extrahiert: Member-Notation
+ * (UML-Marker/-Annotationen) und die Abhängigkeits-Kanten zwischen den Fixture-Klassen.
  */
 class ClassDependencyCollectorTest :
-    StringSpec({
-
+  StringSpec(
+    {
       val fixturePackage =
-          Path.of("build/classes/kotlin/test/com/github/mrdolch/plantarchintellijplugin/asm")
+        Path.of("build/classes/kotlin/test/com/github/mrdolch/plantarchintellijplugin/asm")
 
       fun scan(containers: Containers = Containers()): Set<ClassDeps> =
-          Asm.scanClassPath(containers, setOf(fixturePackage))
+        Asm.scanClassPath(containers, setOf(fixturePackage))
 
       "collects members with their UML notation" {
         val fixture =
-            scan()
-                .first { it.owner.fullname == MemberFixture::class.java.canonicalName }
-                .owner
+          scan().first { it.owner.fullname == MemberFixture::class.java.canonicalName }.owner
 
         // const val in a companion object compiles to a public static final field;
         // UML notation: + visibility, {static} annotation (final has no UML form)
@@ -47,9 +44,9 @@ class ClassDependencyCollectorTest :
         val source = scan().first { it.owner.fullname == CallSource::class.java.canonicalName }
 
         val calls =
-            source.deps
-                .filter { it.kind == DepKind.METHOD_CALL }
-                .map { "${it.to.simplename}.${it.name}" }
+          source.deps
+            .filter { it.kind == DepKind.METHOD_CALL }
+            .map { "${it.to.simplename}.${it.name}" }
 
         // Kotlin fügt synthetische Kanten hinzu (impliziter Object.<init>-super()-Aufruf
         // und Intrinsics.checkNotNullParameter für Nicht-Null-Parameter) — auf die
@@ -64,18 +61,18 @@ class ClassDependencyCollectorTest :
         // registrierten Fullnames und die Klasse landet in Containers.UNKNOWN
         containers.addLibrary(Path.of("build/classes/kotlin/test"))
         val job =
-            Parameters(
-                title = null,
-                caption = null,
-                classesToAnalyze = setOf(CallSource::class.java.canonicalName),
-                libraryPaths = emptySet(),
-                classPaths = setOf(fixturePackage),
-                targetPumlFile = "",
-                plantumlInlineOptions = "",
-                showPackages = ShowPackages.FLAT,
-                showUseByMethodNames = UseByMethodNames.ARROW,
-                dependencyTypes = setOf(DepKind.METHOD_CALL),
-            )
+          Parameters(
+            title = null,
+            caption = null,
+            classesToAnalyze = setOf(CallSource::class.java.canonicalName),
+            libraryPaths = emptySet(),
+            classPaths = setOf(fixturePackage),
+            targetPumlFile = "",
+            plantumlInlineOptions = "",
+            showPackages = ShowPackages.FLAT,
+            showUseByMethodNames = UseByMethodNames.ARROW,
+            dependencyTypes = setOf(DepKind.METHOD_CALL),
+          )
 
         val result = Asm.toPlantUml(scan(containers), job, emptySet(), containers)
 
@@ -92,34 +89,41 @@ class ClassDependencyCollectorTest :
         // auf jeder Java-Quelle scheitern — ASM ist deterministisch und
         // compilerunabhängig.
         val cw = ClassWriter(0)
-        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "synthetic/IndyRefSource", null, "java/lang/Object", null)
+        cw.visit(
+          Opcodes.V17,
+          Opcodes.ACC_PUBLIC,
+          "synthetic/IndyRefSource",
+          null,
+          "java/lang/Object",
+          null,
+        )
         val mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "viaRef", "(Ljava/util/List;)V", null, null)
         mv.visitCode()
         mv.visitInvokeDynamicInsn(
+          "accept",
+          "()Ljava/util/function/Consumer;",
+          Handle(
+            Opcodes.H_INVOKESTATIC,
+            "java/lang/invoke/LambdaMetafactory",
+            "metafactory",
+            "(Ljava/lang/invoke/MethodHandles\$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
+            false,
+          ),
+          Type.getObjectType("java/util/function/Consumer"),
+          Handle(
+            Opcodes.H_INVOKEVIRTUAL,
+            "synthetic/CallTarget",
+            "ping",
+            "()Ljava/lang/String;",
+            false,
+          ),
+          Handle(
+            Opcodes.H_INVOKEINTERFACE,
+            "java/util/function/Consumer",
             "accept",
-            "()Ljava/util/function/Consumer;",
-            Handle(
-                Opcodes.H_INVOKESTATIC,
-                "java/lang/invoke/LambdaMetafactory",
-                "metafactory",
-                "(Ljava/lang/invoke/MethodHandles\$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
-                false,
-            ),
-            Type.getObjectType("java/util/function/Consumer"),
-            Handle(
-                Opcodes.H_INVOKEVIRTUAL,
-                "synthetic/CallTarget",
-                "ping",
-                "()Ljava/lang/String;",
-                false,
-            ),
-            Handle(
-                Opcodes.H_INVOKEINTERFACE,
-                "java/util/function/Consumer",
-                "accept",
-                "(Ljava/lang/Object;)V",
-                true,
-            ),
+            "(Ljava/lang/Object;)V",
+            true,
+          ),
         )
         mv.visitInsn(Opcodes.POP)
         mv.visitInsn(Opcodes.RETURN)
@@ -129,13 +133,13 @@ class ClassDependencyCollectorTest :
 
         val edges = mutableSetOf<Edge>()
         ClassReader(cw.toByteArray())
-            .accept(
-                ClassDependencyCollector(Containers(), edges),
-                ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES,
-            )
+          .accept(
+            ClassDependencyCollector(Containers(), edges),
+            ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES,
+          )
 
         val calls =
-            edges.filter { it.kind == DepKind.METHOD_CALL }.map { "${it.to.simplename}.${it.name}" }
+          edges.filter { it.kind == DepKind.METHOD_CALL }.map { "${it.to.simplename}.${it.name}" }
 
         // Der direkte Handle behält seinen eigenen Namen — nicht den SAM-Namen
         // "accept"; der instanziierte SAM-Handle (Consumer.accept) und die BSM
@@ -147,9 +151,9 @@ class ClassDependencyCollectorTest :
         val source = scan().first { it.owner.fullname == CallSourceRef::class.java.canonicalName }
 
         val calls =
-            source.deps
-                .filter { it.kind == DepKind.METHOD_CALL }
-                .map { "${it.to.simplename}.${it.name}" }
+          source.deps
+            .filter { it.kind == DepKind.METHOD_CALL }
+            .map { "${it.to.simplename}.${it.name}" }
 
         // Kotlin bildet die Ref über eine $sam$-Adapter-Klasse ab; dank der
         // $-Truncation landet die Kante bei CallSourceRef — mit Namen "ping"
@@ -162,9 +166,9 @@ class ClassDependencyCollectorTest :
         val source = scan().first { it.owner.fullname == CallSource::class.java.canonicalName }
 
         val calls =
-            source.deps
-                .filter { it.kind == DepKind.METHOD_CALL }
-                .map { "${it.to.simplename}.${it.name}" }
+          source.deps
+            .filter { it.kind == DepKind.METHOD_CALL }
+            .map { "${it.to.simplename}.${it.name}" }
 
         // Der Lambda-Body ist eine synthetische Methode von CallSource — ihr Aufruf
         // wird gesammelt (Trigger/Direktaufruf deduplizieren auf dieselbe Kante)
@@ -194,4 +198,5 @@ class ClassDependencyCollectorTest :
         deps.map { it.owner.fullname } shouldContain "Edgeless"
         deps.single { it.owner.fullname == "Edgeless" }.deps shouldBe emptySet()
       }
-    })
+    },
+  )

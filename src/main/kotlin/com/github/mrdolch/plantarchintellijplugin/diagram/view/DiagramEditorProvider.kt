@@ -1,5 +1,7 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
+import com.github.mrdolch.plantarchintellijplugin.level0.view.Level0DiagramEditor
+import com.github.mrdolch.plantarchintellijplugin.level3.view.DiagramEditor
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
 import com.intellij.openapi.fileEditor.FileEditorProvider
@@ -14,13 +16,13 @@ class DiagramEditorProvider : FileEditorProvider {
   }
 
   override fun accept(project: Project, file: VirtualFile) =
-      file.extension == FILE_EXTENSION &&
-          (file.name.startsWith(FILE_PREFIX_DEPENDENCY_DIAGRAM) ||
-              file.name.startsWith(FILE_PREFIX_LEVEL0_DIAGRAM))
+    file.extension == FILE_EXTENSION &&
+      (file.name.startsWith(FILE_PREFIX_DEPENDENCY_DIAGRAM) ||
+        file.name.startsWith(FILE_PREFIX_LEVEL0_DIAGRAM))
 
   override fun createEditor(project: Project, file: VirtualFile): FileEditor =
-      if (file.name.startsWith(FILE_PREFIX_LEVEL0_DIAGRAM)) Level0DiagramEditor(file)
-      else DiagramEditor(file)
+    if (file.name.startsWith(FILE_PREFIX_LEVEL0_DIAGRAM)) Level0DiagramEditor(file)
+    else DiagramEditor(file)
 
   override fun getEditorTypeId(): String = "plantarch-diagram-editor"
 

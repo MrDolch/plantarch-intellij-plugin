@@ -2,15 +2,13 @@ package com.github.mrdolch.plantarchintellijplugin.asm
 
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import java.nio.file.Path
-import java.nio.file.Paths
 
 class ContainersTest :
-    StringSpec({
-
+  StringSpec(
+    {
       "UNKNOWN container exists" {
         val unknown = Containers.UNKNOWN
         unknown.name shouldBe "unknown"
@@ -145,4 +143,5 @@ class ContainersTest :
           containers.jarPathsByContainer.containsKey(jarPath) shouldBe true
         }
       }
-    })
+    },
+  )
