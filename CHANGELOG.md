@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+### Added
+
+* Dockable *PlantArch* side-menu tool window: offers start actions for Level-0 diagrams and (when a class editor is active) Level-3 diagrams, and hosts the active diagram's options, marker classes, styles, title and caption.
+* Global defaults for diagram settings with automatic per-diagram local overrides; reset buttons restore the global value and are enabled only while an override exists.
+* Context-menu dropdown in the diagram toolbar, and editor-scoped Undo/Redo shortcuts (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`, `Cmd` on macOS).
+* Left-click drill-down from mapped Level-0 diagram elements to a Level-3 diagram (the context-menu entry remains).
+* Hover tooltips and cursor feedback on diagram elements explaining click and Shift-click actions.
+
+### Improved
+
+* Diagram interactions re-render immediately without recompiling; side-menu option changes trigger a full refresh (compile, cache rebuild, analyze and render). The automatic-render checkbox was removed.
+* Level-0 and Level-3 option panels no longer show separate "use global" checkboxes: editing a value automatically creates a local override, and only the reset button remains.
+* Translations completed for all 22 locale bundles, including the new side-menu and settings strings, and validated across all locales for matching keys, non-blank values and placeholders.
+* Architecture documentation (arc42), roadmap and generated architecture diagrams updated for the side menu, global settings, local undo/redo and refresh behavior.
+
+### Fixed
+
+* The PlantArch editor remains available while the IDE is still indexing at startup.
+
 ## [0.3.3] - 2027-01-01
 
 ### Added
