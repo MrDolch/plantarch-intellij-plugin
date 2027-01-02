@@ -9,6 +9,7 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.Disposer
@@ -26,7 +27,8 @@ import javax.swing.JPanel
 import javax.swing.ScrollPaneConstants
 import javax.swing.SwingConstants
 
-class Level0DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase(), FileEditor {
+class Level0DiagramEditor(private val diagramFile: VirtualFile) :
+  UserDataHolderBase(), FileEditor, DumbAware {
   private val state: Level0OptionPanelState
   private val project: Project
   private val optionPanel: Level0OptionPanel

@@ -8,6 +8,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.ComboBox
@@ -22,7 +23,8 @@ import java.beans.PropertyChangeListener
 import javax.swing.*
 import javax.swing.border.TitledBorder
 
-class DiagramEditor(private val diagramFile: VirtualFile) : UserDataHolderBase(), FileEditor {
+class DiagramEditor(private val diagramFile: VirtualFile) :
+  UserDataHolderBase(), FileEditor, DumbAware {
   companion object {
     fun initialPuml(): String =
       "@startuml\ntitle ${I18n.message("editor.initial.title")} \ncaption ${I18n.message("editor.initial.caption")}\n@enduml\n"
