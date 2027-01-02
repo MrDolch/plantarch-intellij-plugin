@@ -11,6 +11,7 @@
 * Context-menu dropdown in the diagram toolbar, and editor-scoped Undo/Redo shortcuts (`Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`, `Cmd` on macOS).
 * Left-click drill-down from mapped Level-0 diagram elements to a Level-3 diagram (the context-menu entry remains).
 * Hover tooltips and cursor feedback on diagram elements explaining click and Shift-click actions.
+* Concept documentation under `docs/`: the Level-0 view (system boundary and abstraction levels), the Level-0 collector pattern with shared cache, and AI-assisted architecture review of diagrams.
 
 ### Improved
 
