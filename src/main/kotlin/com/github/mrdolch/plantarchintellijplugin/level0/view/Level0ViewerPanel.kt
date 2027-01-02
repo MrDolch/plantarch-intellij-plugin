@@ -129,6 +129,13 @@ class Level0ViewerPanel(
 
         override fun mouseReleased(e: MouseEvent) = maybeShowPopup(e)
 
+        override fun mouseClicked(e: MouseEvent) {
+          if (e.button != MouseEvent.BUTTON1) return
+          val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) } ?: return
+          val className = box.dataEntity?.let { classAliases[it] } ?: return
+          Level3DiagramStarter.openForClass(project, className)
+        }
+
         private fun maybeShowPopup(e: MouseEvent) {
           if (!e.isPopupTrigger) return
           buildPopup(e).show(e.component, e.x, e.y)

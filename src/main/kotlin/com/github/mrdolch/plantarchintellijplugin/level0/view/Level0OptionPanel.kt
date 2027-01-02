@@ -40,19 +40,21 @@ class Level0OptionPanel(
   val captionArea = textArea(state.caption, 3) { value -> state.caption = value }
   val stylesArea =
     textArea(state.plantumlInlineOptions, 10) { value ->
-      state.plantumlInlineOptions = value
+      if (value != state.plantumlInlineOptions) {
+        state.plantumlInlineOptions = value
+        state.setOverridden(Level0OptionPanelState.SETTING_PLANTUML_OPTIONS, true)
+        syncOverrideControls()
+      }
     }
   val collectorCheckboxes = linkedMapOf<String, JCheckBox>()
   val excludeFields = linkedMapOf<String, JTextField>()
 
-  private val collectorsUseGlobal = JCheckBox(I18n.message("settings.use.global"))
   private val collectorsReset = createResetButton(I18n.message("settings.reset.global"))
-  private val stylesUseGlobal = JCheckBox(I18n.message("settings.use.global"))
   private val stylesReset = createResetButton(I18n.message("settings.reset.global"))
 
   init {
-    bindOverride(collectorsUseGlobal, collectorsReset, Level0OptionPanelState.SETTING_COLLECTORS)
-    bindOverride(stylesUseGlobal, stylesReset, Level0OptionPanelState.SETTING_PLANTUML_OPTIONS)
+    bindReset(collectorsReset, Level0OptionPanelState.SETTING_COLLECTORS)
+    bindReset(stylesReset, Level0OptionPanelState.SETTING_PLANTUML_OPTIONS)
     syncOverrideControls()
 
     layout = BorderLayout()
@@ -71,7 +73,6 @@ class Level0OptionPanel(
         addFullWidth(
           overrideSection(
             I18n.message("level0.option.panel.border.collectors"),
-            collectorsUseGlobal,
             collectorsReset,
             JScrollPane(buildCollectorsPanel()),
           ),
@@ -80,26 +81,16 @@ class Level0OptionPanel(
         addFullWidth(
           overrideSection(
             I18n.message("option.panel.border.styles"),
-            stylesUseGlobal,
             stylesReset,
             JScrollPane(stylesArea),
           ),
           row++,
         )
       }
-    add(JScrollPane(content), BorderLayout.CENTER)
+    add(JScrollPane(content), BorderLayout.NORTH)
   }
 
-  private fun bindOverride(useGlobal: JCheckBox, reset: JButton, setting: String) {
-    useGlobal.addActionListener {
-      if (syncingOverrideUi) return@addActionListener
-      val useGlobalNow = useGlobal.isSelected
-      if (useGlobalNow) state.resetToGlobal(setting, globals)
-      else state.setOverridden(setting, true)
-      syncOverrideControls()
-      syncFieldsFromState()
-      onChange()
-    }
+  private fun bindReset(reset: JButton, setting: String) {
     reset.addActionListener {
       if (syncingOverrideUi) return@addActionListener
       state.resetToGlobal(setting, globals)
@@ -109,18 +100,12 @@ class Level0OptionPanel(
     }
   }
 
-  private fun overrideSection(
-    title: String,
-    useGlobal: JCheckBox,
-    reset: JButton,
-    content: JComponent,
-  ): JPanel =
+  private fun overrideSection(title: String, reset: JButton, content: JComponent): JPanel =
     JPanel(BorderLayout()).apply {
       border = BorderFactory.createTitledBorder(title)
       add(
         JPanel(BorderLayout()).apply {
           border = JBUI.Borders.empty(2)
-          add(useGlobal, BorderLayout.WEST)
           add(reset, BorderLayout.EAST)
         },
         BorderLayout.NORTH,
@@ -131,30 +116,8 @@ class Level0OptionPanel(
   fun syncOverrideControls() {
     syncingOverrideUi = true
     try {
-      fun bind(
-        checkBox: JCheckBox,
-        reset: JButton,
-        setting: String,
-        component: JComponent? = null,
-      ) {
-        val overridden = state.isOverridden(setting)
-        checkBox.isSelected = !overridden
-        reset.isEnabled = overridden
-        component?.isEnabled = overridden
-      }
-      bind(collectorsUseGlobal, collectorsReset, Level0OptionPanelState.SETTING_COLLECTORS)
-      bind(
-        stylesUseGlobal,
-        stylesReset,
-        Level0OptionPanelState.SETTING_PLANTUML_OPTIONS,
-        stylesArea,
-      )
-      collectorCheckboxes.values.forEach {
-        it.isEnabled = state.isOverridden(Level0OptionPanelState.SETTING_COLLECTORS)
-      }
-      excludeFields.values.forEach {
-        it.isEnabled = state.isOverridden(Level0OptionPanelState.SETTING_COLLECTORS)
-      }
+      collectorsReset.isEnabled = state.isOverridden(Level0OptionPanelState.SETTING_COLLECTORS)
+      stylesReset.isEnabled = state.isOverridden(Level0OptionPanelState.SETTING_PLANTUML_OPTIONS)
     } finally {
       syncingOverrideUi = false
     }
@@ -199,6 +162,8 @@ class Level0OptionPanel(
           addActionListener {
             if (isSelected) state.enabledCollectors.add(collector.id)
             else state.enabledCollectors.remove(collector.id)
+            state.setOverridden(Level0OptionPanelState.SETTING_COLLECTORS, true)
+            syncOverrideControls()
             onChange()
           }
         }
@@ -247,6 +212,8 @@ class Level0OptionPanel(
     if (old == value) return
     if (value.isBlank()) state.collectorExcludes.remove(collectorId)
     else state.collectorExcludes[collectorId] = value
+    state.setOverridden(Level0OptionPanelState.SETTING_COLLECTORS, true)
+    syncOverrideControls()
     onChange()
   }
 

@@ -10,6 +10,8 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.psi.PsiClassOwner
+import com.intellij.psi.PsiDocumentManager
 import java.nio.file.Paths
 
 /**
@@ -18,6 +20,14 @@ import java.nio.file.Paths
  * (Rechts-Klick auf ein Interface) geteilt.
  */
 object Level3DiagramStarter {
+  fun currentClassName(project: Project): String? {
+    val editor = FileEditorManager.getInstance(project).selectedTextEditor ?: return null
+    val psiFile =
+      PsiDocumentManager.getInstance(project).getPsiFile(editor.document) as? PsiClassOwner
+        ?: return null
+    return psiFile.classes.firstOrNull()?.qualifiedName
+  }
+
   fun openForClass(project: Project, className: String) {
     val configuration = PersistConfigurationService.getInstance().state
     val options = OptionPanelState.createDefaultOptionPanelState(project, className, configuration)

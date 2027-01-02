@@ -14,12 +14,18 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.readText
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.FlowLayout
+import java.awt.event.ActionEvent
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.beans.PropertyChangeListener
 import javax.swing.*
 import javax.swing.border.TitledBorder
@@ -55,14 +61,12 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
         history,
         globals = globalConfiguration,
       ) {
-        renderDiagram(skipCompile = true)
+        updateUndoRedoButtons()
+        renderDiagram(skipCompile = false)
       }
     sideMenu = SideMenuToolWindowService.getInstance(project)
     sideMenu.register(this, optionPanel)
 
-    fun onChange() {
-      if (optionPanel.autoRender.isSelected) renderDiagram(skipCompile = true)
-    }
     val refreshButton =
       JButton(I18n.message("editor.button.refresh")).apply {
         toolTipText = I18n.message("editor.button.refresh.tooltip")
@@ -131,6 +135,42 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
           BorderLayout.CENTER,
         )
       }
+    panel.isFocusable = true
+    pngViewerPanel.isFocusable = true
+    pngViewerPanel.addMouseListener(
+      object : MouseAdapter() {
+        override fun mousePressed(e: MouseEvent) {
+          pngViewerPanel.requestFocusInWindow()
+        }
+      },
+    )
+    installUndoRedoShortcuts()
+  }
+
+  private fun installUndoRedoShortcuts() {
+    val modifier = if (SystemInfo.isMac) InputEvent.META_DOWN_MASK else InputEvent.CTRL_DOWN_MASK
+    val inputMap = panel.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+    val actionMap = panel.actionMap
+    inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, modifier), "plantarch.undo")
+    actionMap.put(
+      "plantarch.undo",
+      object : AbstractAction() {
+        override fun actionPerformed(e: ActionEvent?) = undo()
+      },
+    )
+    val redoKeys = buildList {
+      add(KeyStroke.getKeyStroke(KeyEvent.VK_Z, modifier or InputEvent.SHIFT_DOWN_MASK))
+      if (!SystemInfo.isMac) add(KeyStroke.getKeyStroke(KeyEvent.VK_Y, modifier))
+    }
+    val redoAction =
+      object : AbstractAction() {
+        override fun actionPerformed(e: ActionEvent?) = redo()
+      }
+    redoKeys.forEachIndexed { index, keyStroke ->
+      val key = "plantarch.redo.$index"
+      inputMap.put(keyStroke, key)
+      actionMap.put(key, redoAction)
+    }
   }
 
   fun getProjectByName(projectName: String) =
@@ -233,7 +273,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
 
   override fun getComponent(): JComponent = panel
 
-  override fun getPreferredFocusedComponent(): JComponent? = null
+  override fun getPreferredFocusedComponent(): JComponent? = panel
 
   override fun getName(): String = I18n.message("editor.name")
 

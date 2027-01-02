@@ -25,7 +25,6 @@ class OptionPanel(
   private var syncingOverrideUi = false
   private var syncingDisplayControls = false
 
-  val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
   val showMethodNamesDropdown =
     ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
       selectedItem = optionPanelState.showUseByMethodNames
@@ -34,9 +33,12 @@ class OptionPanel(
         if (
           history.mutate {
             optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
+            optionPanelState.setOverridden(OptionPanelState.SETTING_SHOW_METHODS, true)
           }
-        )
+        ) {
+          syncOverrideControls()
           onChange()
+        }
       }
     }
   val showPackagesDropdown =
@@ -44,8 +46,15 @@ class OptionPanel(
       selectedItem = optionPanelState.showPackages
       addItemListener {
         if (syncingDisplayControls) return@addItemListener
-        if (history.mutate { optionPanelState.showPackages = selectedItem as ShowPackages })
+        if (
+          history.mutate {
+            optionPanelState.showPackages = selectedItem as ShowPackages
+            optionPanelState.setOverridden(OptionPanelState.SETTING_SHOW_PACKAGES, true)
+          }
+        ) {
+          syncOverrideControls()
           onChange()
+        }
       }
     }
   val showLibraries =
@@ -53,7 +62,15 @@ class OptionPanel(
       accessibleContext.accessibleName = I18n.message("editor.checkbox.show.libraries")
       addActionListener {
         if (syncingDisplayControls) return@addActionListener
-        if (history.mutate { optionPanelState.showLibraries = isSelected }) onChange()
+        if (
+          history.mutate {
+            optionPanelState.showLibraries = isSelected
+            optionPanelState.setOverridden(OptionPanelState.SETTING_SHOW_LIBRARIES, true)
+          }
+        ) {
+          syncOverrideControls()
+          onChange()
+        }
       }
     }
 
@@ -62,38 +79,47 @@ class OptionPanel(
       addActionListener { if (optionPanelState.title != text) onChange() }
     }
   val captionArea = textAreaWithState(optionPanelState.description) { onChange() }
-  val stylesArea = textAreaWithState(optionPanelState.plamtumlInlineOptions, 15) { onChange() }
+  val stylesArea =
+    textAreaWithState(optionPanelState.plamtumlInlineOptions, 15) { newText ->
+      if (
+        newText != optionPanelState.plamtumlInlineOptions &&
+          history.mutate {
+            optionPanelState.plamtumlInlineOptions = newText
+            optionPanelState.setOverridden(OptionPanelState.SETTING_PLANTUML_OPTIONS, true)
+          }
+      ) {
+        syncOverrideControls()
+        onChange()
+      }
+    }
   val markerClassesArea =
     textAreaWithState(optionPanelState.markerClasses.joinToString("\n")) { newText ->
+      val newMarkerClasses = newText.split("\n").toMutableSet()
       if (
-        history.mutate {
-          optionPanelState.markerClasses = newText.split("\n").toMutableSet()
-        }
-      )
+        newMarkerClasses != optionPanelState.markerClasses &&
+          history.mutate {
+            optionPanelState.markerClasses = newMarkerClasses
+            optionPanelState.setOverridden(OptionPanelState.SETTING_MARKER_CLASSES, true)
+          }
+      ) {
+        syncOverrideControls()
         onChange()
+      }
     }
-
-  private val markerClassesUseGlobal = JCheckBox(I18n.message("settings.use.global"))
-  private val stylesUseGlobal = JCheckBox(I18n.message("settings.use.global"))
-  private val showMethodsUseGlobal = JCheckBox(I18n.message("settings.use.global"))
-  private val showPackagesUseGlobal = JCheckBox(I18n.message("settings.use.global"))
-  private val showLibrariesUseGlobal = JCheckBox(I18n.message("settings.use.global"))
 
   private val markerClassesReset = createResetButton(I18n.message("settings.reset.global"))
   private val stylesReset = createResetButton(I18n.message("settings.reset.global"))
   private val displayReset = createResetButton(I18n.message("settings.reset.global.display"))
 
   init {
-    bindOverride(
-      markerClassesUseGlobal,
-      markerClassesReset,
-      OptionPanelState.SETTING_MARKER_CLASSES,
+    bindReset(markerClassesReset, OptionPanelState.SETTING_MARKER_CLASSES)
+    bindReset(stylesReset, OptionPanelState.SETTING_PLANTUML_OPTIONS)
+    bindReset(
+      displayReset,
+      OptionPanelState.SETTING_SHOW_METHODS,
+      OptionPanelState.SETTING_SHOW_PACKAGES,
+      OptionPanelState.SETTING_SHOW_LIBRARIES,
     )
-    bindOverride(stylesUseGlobal, stylesReset, OptionPanelState.SETTING_PLANTUML_OPTIONS)
-    bindOverride(showMethodsUseGlobal, null, OptionPanelState.SETTING_SHOW_METHODS)
-    bindOverride(showPackagesUseGlobal, null, OptionPanelState.SETTING_SHOW_PACKAGES)
-    bindOverride(showLibrariesUseGlobal, null, OptionPanelState.SETTING_SHOW_LIBRARIES)
-    displayReset.addActionListener { resetDisplaySettings() }
     syncOverrideControls()
 
     layout = BorderLayout()
@@ -119,7 +145,6 @@ class OptionPanel(
           addFullWidth(
             overrideSection(
               I18n.message("option.panel.border.marker.classes"),
-              markerClassesUseGlobal,
               markerClassesReset,
               JScrollPane(markerClassesArea),
             ),
@@ -128,7 +153,6 @@ class OptionPanel(
           addFullWidth(
             overrideSection(
               I18n.message("option.panel.border.styles"),
-              stylesUseGlobal,
               stylesReset,
               JScrollPane(stylesArea),
             ),
@@ -137,16 +161,13 @@ class OptionPanel(
           addFullWidth(
             overrideSection(
               I18n.message("option.panel.border.display"),
-              null,
               displayReset,
               JPanel(GridBagLayout()).apply {
                 var displayRow = 0
-                addFullWidth(autoRender, displayRow++)
                 addFullWidth(
                   displayOption(
                     JLabel(I18n.message("editor.label.show.methods")),
                     showMethodNamesDropdown,
-                    showMethodsUseGlobal,
                   ),
                   displayRow++,
                 )
@@ -154,7 +175,6 @@ class OptionPanel(
                   displayOption(
                     JLabel(I18n.message("editor.label.show.packages")),
                     showPackagesDropdown,
-                    showPackagesUseGlobal,
                   ),
                   displayRow++,
                 )
@@ -162,7 +182,6 @@ class OptionPanel(
                   displayOption(
                     JLabel(I18n.message("editor.checkbox.show.libraries")),
                     showLibraries,
-                    showLibrariesUseGlobal,
                   ),
                   displayRow++,
                 )
@@ -176,14 +195,12 @@ class OptionPanel(
     )
   }
 
-  private fun bindOverride(useGlobal: JCheckBox, reset: JButton?, setting: String) {
-    useGlobal.addActionListener {
+  private fun bindReset(reset: JButton, vararg settings: String) {
+    reset.addActionListener {
       if (syncingOverrideUi) return@addActionListener
-      val useGlobalNow = useGlobal.isSelected
       if (
         history.mutate {
-          if (useGlobalNow) optionPanelState.resetToGlobal(setting, globals)
-          else optionPanelState.setOverridden(setting, true)
+          settings.forEach { optionPanelState.resetToGlobal(it, globals) }
         }
       ) {
         syncOverrideControls()
@@ -191,46 +208,14 @@ class OptionPanel(
         onChange()
       }
     }
-    reset?.addActionListener {
-      if (syncingOverrideUi) return@addActionListener
-      if (history.mutate { optionPanelState.resetToGlobal(setting, globals) }) {
-        syncOverrideControls()
-        syncFieldsFromState()
-        onChange()
-      }
-    }
   }
 
-  private fun resetDisplaySettings() {
-    if (syncingOverrideUi) return
-    if (
-      history.mutate {
-        listOf(
-            OptionPanelState.SETTING_SHOW_METHODS,
-            OptionPanelState.SETTING_SHOW_PACKAGES,
-            OptionPanelState.SETTING_SHOW_LIBRARIES,
-          )
-          .forEach { optionPanelState.resetToGlobal(it, globals) }
-      }
-    ) {
-      syncOverrideControls()
-      syncFieldsFromState()
-      onChange()
-    }
-  }
-
-  private fun overrideSection(
-    title: String,
-    useGlobal: JCheckBox?,
-    reset: JButton,
-    content: JComponent,
-  ): JPanel =
+  private fun overrideSection(title: String, reset: JButton, content: JComponent): JPanel =
     JPanel(BorderLayout()).apply {
       border = BorderFactory.createTitledBorder(title)
       add(
         JPanel(BorderLayout()).apply {
           border = JBUI.Borders.empty(2)
-          if (useGlobal != null) add(useGlobal, BorderLayout.WEST)
           add(reset, BorderLayout.EAST)
         },
         BorderLayout.NORTH,
@@ -238,23 +223,10 @@ class OptionPanel(
       add(content, BorderLayout.CENTER)
     }
 
-  private fun displayOption(
-    label: JComponent,
-    control: JComponent,
-    useGlobal: JCheckBox,
-  ): JPanel =
+  private fun displayOption(label: JComponent, control: JComponent): JPanel =
     JPanel(BorderLayout()).apply {
-      add(
-        JPanel(BorderLayout()).apply {
-          add(label, BorderLayout.WEST)
-          add(control, BorderLayout.CENTER)
-        },
-        BorderLayout.NORTH,
-      )
-      add(
-        JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)).apply { add(useGlobal) },
-        BorderLayout.SOUTH,
-      )
+      add(label, BorderLayout.WEST)
+      add(control, BorderLayout.CENTER)
     }
 
   private fun syncFieldsFromState() {
@@ -277,33 +249,10 @@ class OptionPanel(
   fun syncOverrideControls() {
     syncingOverrideUi = true
     try {
-      fun bind(
-        checkBox: JCheckBox,
-        reset: JButton?,
-        setting: String,
-        component: JComponent? = null,
-      ) {
-        val overridden = optionPanelState.isOverridden(setting)
-        checkBox.isSelected = !overridden
-        reset?.isEnabled = overridden
-        component?.isEnabled = overridden
-      }
-      bind(
-        markerClassesUseGlobal,
-        markerClassesReset,
-        OptionPanelState.SETTING_MARKER_CLASSES,
-        markerClassesArea,
-      )
-      bind(stylesUseGlobal, stylesReset, OptionPanelState.SETTING_PLANTUML_OPTIONS, stylesArea)
-      bind(showMethodsUseGlobal, null, OptionPanelState.SETTING_SHOW_METHODS)
-      bind(showPackagesUseGlobal, null, OptionPanelState.SETTING_SHOW_PACKAGES)
-      bind(showLibrariesUseGlobal, null, OptionPanelState.SETTING_SHOW_LIBRARIES)
-      showMethodNamesDropdown.isEnabled =
-        optionPanelState.isOverridden(OptionPanelState.SETTING_SHOW_METHODS)
-      showPackagesDropdown.isEnabled =
-        optionPanelState.isOverridden(OptionPanelState.SETTING_SHOW_PACKAGES)
-      showLibraries.isEnabled =
-        optionPanelState.isOverridden(OptionPanelState.SETTING_SHOW_LIBRARIES)
+      markerClassesReset.isEnabled =
+        optionPanelState.isOverridden(OptionPanelState.SETTING_MARKER_CLASSES)
+      stylesReset.isEnabled =
+        optionPanelState.isOverridden(OptionPanelState.SETTING_PLANTUML_OPTIONS)
       displayReset.isEnabled =
         listOf(
             OptionPanelState.SETTING_SHOW_METHODS,

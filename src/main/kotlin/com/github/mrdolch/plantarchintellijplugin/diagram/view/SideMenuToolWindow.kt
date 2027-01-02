@@ -1,6 +1,8 @@
 package com.github.mrdolch.plantarchintellijplugin.diagram.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
+import com.github.mrdolch.plantarchintellijplugin.level0.Level0DiagramStarter
+import com.github.mrdolch.plantarchintellijplugin.level3.Level3DiagramStarter
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
@@ -16,8 +18,12 @@ import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.Content
 import com.intellij.ui.content.ContentFactory
+import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
+import java.awt.GridBagConstraints
+import java.awt.GridBagLayout
 import java.util.IdentityHashMap
+import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
@@ -33,23 +39,67 @@ class SideMenuToolWindowFactory : ToolWindowFactory, DumbAware {
       IconLoader.getIcon("/icons/plantArchToolWindow.svg", SideMenuToolWindowFactory::class.java),
     )
     toolWindow.setToHideOnEmptyContent(true)
+    val service = SideMenuToolWindowService.getInstance(project)
     if (toolWindow.contentManager.contentCount == 0) {
       val content =
         ContentFactory.getInstance()
-          .createContent(createSideMenuEmptyComponent(), "", false)
+          .createContent(service.createWelcomeComponent(), "", false)
           .apply { setShouldDisposeContent(false) }
       toolWindow.contentManager.addContent(content)
+      service.attach(toolWindow)
     }
   }
 }
 
-private fun createSideMenuEmptyComponent(): JComponent =
-  JPanel(BorderLayout()).apply {
-    add(
-      JLabel(I18n.message("editor.side.menu.no.active.diagram"), SwingConstants.CENTER),
-      BorderLayout.CENTER,
-    )
+private class SideMenuWelcomePanel(private val project: Project) : JPanel() {
+  private val level0Button =
+    JButton(I18n.message("editor.side.menu.render.level0")).apply {
+      addActionListener { Level0DiagramStarter.renderAndOpen(project) }
+    }
+  private val level3Button =
+    JButton(I18n.message("editor.side.menu.render.level3")).apply {
+      addActionListener {
+        Level3DiagramStarter.currentClassName(project)?.let {
+          Level3DiagramStarter.openForClass(project, it)
+        }
+      }
+    }
+
+  init {
+    layout = BorderLayout()
+    val content =
+      JPanel(GridBagLayout()).apply {
+        var row = 0
+        fun addRow(component: JComponent) {
+          add(
+            component,
+            GridBagConstraints().apply {
+              gridx = 0
+              gridy = row++
+              weightx = 1.0
+              fill = GridBagConstraints.HORIZONTAL
+              insets = JBUI.insets(4)
+            },
+          )
+        }
+        addRow(
+          JLabel(
+            I18n.message("editor.side.menu.no.active.diagram"),
+            SwingConstants.CENTER,
+          ),
+        )
+        addRow(level0Button)
+        addRow(level3Button)
+      }
+    add(content, BorderLayout.NORTH)
   }
+
+  fun update() {
+    level3Button.isVisible = Level3DiagramStarter.currentClassName(project) != null
+    revalidate()
+    repaint()
+  }
+}
 
 /**
  * Keeps a single side-menu content bound to the active PlantArch diagram editor. Switching between
@@ -58,7 +108,7 @@ private fun createSideMenuEmptyComponent(): JComponent =
 @Service(Service.Level.PROJECT)
 class SideMenuToolWindowService(private val project: Project) : Disposable {
   private val panels = IdentityHashMap<FileEditor, JComponent>()
-  private val emptyComponent = createSideMenuEmptyComponent()
+  private val welcomePanel = SideMenuWelcomePanel(project)
   private var activeEditor: FileEditor? = null
   private var shownEditor: FileEditor? = null
   private var toolWindow: ToolWindow? = null
@@ -75,6 +125,14 @@ class SideMenuToolWindowService(private val project: Project) : Disposable {
           }
         },
       )
+  }
+
+  fun createWelcomeComponent(): JComponent = welcomePanel
+
+  fun attach(toolWindow: ToolWindow) {
+    this.toolWindow = toolWindow
+    ensureToolWindow()
+    updateContent(activeEditor)
   }
 
   fun register(editor: FileEditor, component: JComponent) {
@@ -124,7 +182,7 @@ class SideMenuToolWindowService(private val project: Project) : Disposable {
       val contentManager = toolWindow.contentManager
       val target =
         contentManager.contents.firstOrNull()
-          ?: ContentFactory.getInstance().createContent(emptyComponent, "", false).also {
+          ?: ContentFactory.getInstance().createContent(welcomePanel, "", false).also {
             contentManager.addContent(it)
           }
       target.setShouldDisposeContent(false)
@@ -137,7 +195,12 @@ class SideMenuToolWindowService(private val project: Project) : Disposable {
     val content = content ?: return
     val panel = editor?.let { panels[it] }
     shownEditor = if (panel != null) editor else null
-    content.setComponent(panel ?: emptyComponent)
+    if (panel != null) {
+      content.setComponent(panel)
+    } else {
+      welcomePanel.update()
+      content.setComponent(welcomePanel)
+    }
   }
 
   override fun dispose() {

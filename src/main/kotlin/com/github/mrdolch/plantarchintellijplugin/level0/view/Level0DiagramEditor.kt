@@ -25,11 +25,9 @@ import java.awt.BorderLayout
 import java.awt.FlowLayout
 import java.beans.PropertyChangeListener
 import javax.swing.JButton
-import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.ScrollPaneConstants
-import javax.swing.SwingConstants
 
 class Level0DiagramEditor(private val diagramFile: VirtualFile) :
   UserDataHolderBase(), FileEditor, DumbAware {
@@ -55,9 +53,7 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
       ProjectManager.getInstance().openProjects.firstOrNull { it.name == state.projectName }
         ?: ProjectManager.getInstance().defaultProject
 
-    val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
-    optionPanel =
-      Level0OptionPanel(state, { if (autoRender.isSelected) renderDiagram() }, globalConfiguration)
+    optionPanel = Level0OptionPanel(state, { renderDiagram() }, globalConfiguration)
     sideMenu = SideMenuToolWindowService.getInstance(project)
     sideMenu.register(this, optionPanel)
 
@@ -93,7 +89,6 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
                 border = JBUI.Borders.emptyBottom(4)
                 add(contextMenuButton)
                 add(refreshButton)
-                add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
               },
             )
             .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
