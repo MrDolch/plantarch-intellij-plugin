@@ -1,0 +1,38 @@
+@startuml
+!theme plain
+
+' System-Grenze
+component "PlantArch Live Analyzer\n(System under Development)" as system #LightBlue {
+}
+
+' Externe Systeme (Abhängigkeiten)
+component "IntelliJ Platform" as intellij #LightCoral {
+}
+
+component "ASM Library" as asm #LightGray {
+}
+
+component "PlantUML" as plantuml #LightGreen {
+}
+
+component "Kotlin Serialization" as serialization #LightYellow {
+}
+
+' Angebotene Schnittstellen
+interface "Plugin API\n(AnAction, FileEditor)" as pluginApi #Wheat {
+}
+
+interface "Diagram Editor API\n(Diagramm-Interaktion)" as editorApi #LightPink {
+}
+
+' Abhängigkeiten (System → Externe Systeme)
+system --> intellij : nutzt Plugin-API
+system --> asm : Bytecode-Analyse
+system --> plantuml : Diagramm-Rendering
+system --> serialization : Konfiguration persistieren
+
+' Schnittstellen (System → Externe Konsumenten)
+system .up.> pluginApi : bietet an
+system .up.> editorApi : bietet an
+
+@enduml
