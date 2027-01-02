@@ -210,6 +210,7 @@ interface "Foo" as $md5B
               {},
               {},
               {},
+              {},
             )
 
           // Boxes unabhängig nachrechnen (gleiches puml -> gleiches SVG -> gleiche Rects)

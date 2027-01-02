@@ -2,6 +2,7 @@ package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
 import com.github.mrdolch.plantarchintellijplugin.asm.Asm
+import com.github.mrdolch.plantarchintellijplugin.asm.ContainersCache
 import com.github.mrdolch.plantarchintellijplugin.asm.DepKind
 import com.github.mrdolch.plantarchintellijplugin.asm.MarkerClasses
 import com.github.mrdolch.plantarchintellijplugin.asm.Parameters
@@ -79,6 +80,12 @@ object ExecPlantArch {
                   // Nutzer beim Diagramm bleibt.
                   focusDiagramEditor(project, optionPanelState.targetPumlFile)
                 }
+              }
+
+              if (!skipCompile) {
+                // Nach einem Build können sich Klasseninhalte unter gleichen Pfaden geändert
+                // haben; der Container-Index muss daher neu aufgebaut werden.
+                ContainersCache.clear()
               }
 
               indicator.text = I18n.message("progress.analyzing.classes")

@@ -1,8 +1,12 @@
 package com.github.mrdolch.plantarchintellijplugin.level0.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
+import com.github.mrdolch.plantarchintellijplugin.configuration.Configuration
+import com.github.mrdolch.plantarchintellijplugin.configuration.PersistConfigurationService
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.DragScrollPane
+import com.github.mrdolch.plantarchintellijplugin.diagram.view.SideMenuToolWindowService
 import com.github.mrdolch.plantarchintellijplugin.level0.Level0DiagramGenerator
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
@@ -29,12 +33,14 @@ import javax.swing.SwingConstants
 
 class Level0DiagramEditor(private val diagramFile: VirtualFile) :
   UserDataHolderBase(), FileEditor, DumbAware {
+  private val globalConfiguration: Configuration = PersistConfigurationService.getInstance().state
   private val state: Level0OptionPanelState
   private val project: Project
   private val optionPanel: Level0OptionPanel
   private val viewer: Level0ViewerPanel
   private val panel: JPanel
   private val disposable = Disposer.newDisposable()
+  private val sideMenu: SideMenuToolWindowService
 
   init {
     val diagramContent = String(diagramFile.contentsToByteArray())
@@ -43,43 +49,50 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
         diagramContent
           .substringAfter(Level0OptionPanelState.MARKER_STARTCONFIG)
           .substringBefore(Level0OptionPanelState.MARKER_ENDCONFIG),
+        globalConfiguration,
       )
     project =
       ProjectManager.getInstance().openProjects.firstOrNull { it.name == state.projectName }
         ?: ProjectManager.getInstance().defaultProject
 
     val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
-    optionPanel = Level0OptionPanel(state) { if (autoRender.isSelected) renderDiagram() }
+    optionPanel =
+      Level0OptionPanel(state, { if (autoRender.isSelected) renderDiagram() }, globalConfiguration)
+    sideMenu = SideMenuToolWindowService.getInstance(project)
+    sideMenu.register(this, optionPanel)
 
     val initialPuml =
       diagramContent.substringBefore(Level0OptionPanelState.MARKER_STARTCONFIG).ifBlank {
         "@startuml\n@enduml\n"
       }
-    viewer = Level0ViewerPanel(initialPuml, project)
+    viewer =
+      Level0ViewerPanel(initialPuml, project) {
+        sideMenu.show(this@Level0DiagramEditor)
+      }
 
-    val renderNowButton =
-      JButton(I18n.message("editor.button.render.now")).apply {
+    val refreshButton =
+      JButton(I18n.message("editor.button.refresh")).apply {
+        toolTipText = I18n.message("editor.button.refresh.tooltip")
         addActionListener { renderDiagram() }
+      }
+
+    val contextMenuButton =
+      JButton(AllIcons.General.ArrowDown).apply {
+        toolTipText = I18n.message("editor.button.context.menu.tooltip")
+        accessibleContext.accessibleName = toolTipText
+        addActionListener {
+          viewer.showGeneralContextMenu(this, 0, height)
+        }
       }
 
     panel =
       JPanel(BorderLayout()).apply {
-        val left =
-          DragScrollPane(optionPanel).apply {
-            isVisible = false
-            horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-          }
-        add(left, BorderLayout.WEST)
         add(
           DragScrollPane(
               JPanel(FlowLayout(FlowLayout.LEFT)).apply {
                 border = JBUI.Borders.emptyBottom(4)
-                add(
-                  JButton(I18n.message("editor.button.side.menu")).apply {
-                    addActionListener { left.isVisible = !left.isVisible }
-                  },
-                )
-                add(renderNowButton)
+                add(contextMenuButton)
+                add(refreshButton)
                 add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
               },
             )
@@ -158,6 +171,7 @@ class Level0DiagramEditor(private val diagramFile: VirtualFile) :
   override fun removePropertyChangeListener(p0: PropertyChangeListener) {}
 
   override fun dispose() {
+    sideMenu.unregister(this)
     Disposer.dispose(disposable)
   }
 

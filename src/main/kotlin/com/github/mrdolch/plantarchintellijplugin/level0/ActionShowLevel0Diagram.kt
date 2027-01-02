@@ -1,6 +1,7 @@
 package com.github.mrdolch.plantarchintellijplugin.level0
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
+import com.github.mrdolch.plantarchintellijplugin.configuration.PersistConfigurationService
 import com.github.mrdolch.plantarchintellijplugin.level0.view.Level0OptionPanelState
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -47,6 +48,7 @@ class ActionShowLevel0Diagram : AnAction() {
                 projectName = project.name,
                 targetPlantarchFile = target.canonicalPath,
                 configuration = config,
+                globals = PersistConfigurationService.getInstance().state,
               )
             val puml = Level0DiagramGenerator().generate(project, state.toRenderOptions())
             val content = Level0OptionPanelState.buildPlantarchContent(puml, state)

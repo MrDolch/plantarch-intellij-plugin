@@ -55,5 +55,6 @@ class StateHistory(
       librariesDiscovered = librariesDiscovered.toMutableSet(),
       markerClasses = markerClasses.toMutableSet(),
       showDependencies = showDependencies.copy(),
+      overriddenSettings = overriddenSettings?.toMutableSet(),
     )
 }

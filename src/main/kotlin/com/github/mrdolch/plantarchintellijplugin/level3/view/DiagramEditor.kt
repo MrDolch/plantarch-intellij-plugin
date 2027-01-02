@@ -1,9 +1,11 @@
 package com.github.mrdolch.plantarchintellijplugin.level3.view
 
 import com.github.mrdolch.plantarchintellijplugin.I18n
-import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
-import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
+import com.github.mrdolch.plantarchintellijplugin.configuration.Configuration
+import com.github.mrdolch.plantarchintellijplugin.configuration.PersistConfigurationService
 import com.github.mrdolch.plantarchintellijplugin.diagram.view.DragScrollPane
+import com.github.mrdolch.plantarchintellijplugin.diagram.view.SideMenuToolWindowService
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileEditor.FileEditor
@@ -11,7 +13,6 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
@@ -31,70 +32,42 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
   }
 
   private val panel: JPanel
+  private val globalConfiguration: Configuration = PersistConfigurationService.getInstance().state
   private val optionPanelState: OptionPanelState
   private lateinit var history: StateHistory
   private val optionPanel: OptionPanel
   private val pngViewerPanel: PngViewerPanel
   private val disposable = Disposer.newDisposable()
+  private val sideMenu: SideMenuToolWindowService
   private val project: Project
   private val undoButton = JButton(I18n.message("editor.button.undo"))
   private val redoButton = JButton(I18n.message("editor.button.redo"))
   private var syncingUi = false
 
-  private val showMethodNamesDropdown: ComboBox<UseByMethodNames>
-  private val showPackagesDropdown: ComboBox<ShowPackages>
-  private val showLibraries: JCheckBox
-
   init {
     val diagramContent = String(diagramFile.contentsToByteArray())
-    optionPanelState = getOptionPanelState(diagramContent)
+    optionPanelState = getOptionPanelState(diagramContent, globalConfiguration)
     project = getProjectByName(optionPanelState.projectName)
     history = StateHistory(optionPanelState)
-    optionPanel = OptionPanel(optionPanelState, history) { renderDiagram(true) }
+    optionPanel =
+      OptionPanel(
+        optionPanelState,
+        history,
+        globals = globalConfiguration,
+      ) {
+        renderDiagram(skipCompile = true)
+      }
+    sideMenu = SideMenuToolWindowService.getInstance(project)
+    sideMenu.register(this, optionPanel)
 
-    val autoRender = JCheckBox(I18n.message("editor.button.auto.render"), true)
     fun onChange() {
-      if (autoRender.isSelected) renderDiagram(true)
+      if (optionPanel.autoRender.isSelected) renderDiagram(skipCompile = true)
     }
-    val compileNowButton =
-      JButton(I18n.message("editor.button.clear.cache")).apply {
-        addActionListener {
-          renderDiagram(false)
-        }
+    val refreshButton =
+      JButton(I18n.message("editor.button.refresh")).apply {
+        toolTipText = I18n.message("editor.button.refresh.tooltip")
+        addActionListener { renderDiagram(skipCompile = false) }
       }
-    val renderNowButton =
-      JButton(I18n.message("editor.button.render.now")).apply { addActionListener { onChange() } }
-
-    showMethodNamesDropdown =
-      ComboBox(UseByMethodNames.entries.toTypedArray()).apply {
-        selectedItem = optionPanelState.showUseByMethodNames
-        addItemListener {
-          if (syncingUi) return@addItemListener
-          if (
-            history.mutate {
-              optionPanelState.showUseByMethodNames = selectedItem as UseByMethodNames
-            }
-          )
-            onChange()
-        }
-      }
-    showPackagesDropdown =
-      ComboBox(ShowPackages.entries.toTypedArray()).apply {
-        selectedItem = optionPanelState.showPackages
-        addItemListener {
-          if (syncingUi) return@addItemListener
-          if (history.mutate { optionPanelState.showPackages = selectedItem as ShowPackages })
-            onChange()
-        }
-      }
-    showLibraries =
-      JCheckBox(I18n.message("editor.checkbox.show.libraries"), optionPanelState.showLibraries)
-        .apply {
-          addActionListener {
-            if (syncingUi) return@addActionListener
-            if (history.mutate { optionPanelState.showLibraries = isSelected }) onChange()
-          }
-        }
 
     pngViewerPanel =
       PngViewerPanel(
@@ -104,37 +77,36 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
         history,
         { undo() },
         { redo() },
+        { sideMenu.show(this@DiagramEditor) },
       ) {
-        renderDiagram(true)
+        renderDiagram(skipCompile = true)
       }
 
     if (diagramContent.startsWith(initialPuml())) {
-      renderDiagram(false)
+      renderDiagram(skipCompile = false)
     } else {
       pngViewerPanel.updatePanel(
         diagramContent.substringBefore(OptionPanelState.MARKER_STARTCONFIG),
       )
     }
 
+    val contextMenuButton =
+      JButton(AllIcons.General.ArrowDown).apply {
+        toolTipText = I18n.message("editor.button.context.menu.tooltip")
+        accessibleContext.accessibleName = toolTipText
+        addActionListener {
+          pngViewerPanel.showGeneralContextMenu(this, 0, height)
+        }
+      }
+
     panel =
       JPanel(BorderLayout()).apply {
-        val left =
-          DragScrollPane(optionPanel).apply {
-            isVisible = false
-            horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-          }
-        add(left, BorderLayout.WEST)
         add(
           DragScrollPane(
               JPanel(FlowLayout(FlowLayout.LEFT)).apply {
                 border = JBUI.Borders.emptyBottom(4)
-                add(
-                  JButton(I18n.message("editor.button.side.menu")).apply {
-                    addActionListener { left.isVisible = !left.isVisible }
-                  },
-                )
-                add(compileNowButton)
-                add(renderNowButton)
+                add(contextMenuButton)
+                add(refreshButton)
                 add(
                   undoButton.apply {
                     isEnabled = history.canUndo
@@ -147,12 +119,6 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
                     addActionListener { redo() }
                   },
                 )
-                add(autoRender.apply { horizontalTextPosition = SwingConstants.LEFT })
-                add(JLabel(I18n.message("editor.label.show.methods")))
-                add(showMethodNamesDropdown)
-                add(JLabel(I18n.message("editor.label.show.packages")))
-                add(showPackagesDropdown)
-                add(showLibraries.apply { horizontalTextPosition = SwingConstants.LEFT })
               },
             )
             .apply { verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER },
@@ -171,11 +137,15 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
     ProjectManager.getInstance().openProjects.firstOrNull { it.name == projectName }
       ?: ProjectManager.getInstance().defaultProject
 
-  private fun getOptionPanelState(diagramContent: String): OptionPanelState =
+  private fun getOptionPanelState(
+    diagramContent: String,
+    globals: Configuration,
+  ): OptionPanelState =
     OptionPanelState.fromYaml(
       diagramContent
         .substringAfter(OptionPanelState.MARKER_STARTCONFIG)
         .substringBefore(OptionPanelState.MARKER_ENDCONFIG),
+      globals,
     )
 
   private fun runOnEdt(modality: ModalityState = ModalityState.any(), action: () -> Unit) {
@@ -183,26 +153,22 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
     if (app.isDispatchThread) action() else app.invokeLater(action, modality)
   }
 
-  fun renderDiagram(isUpdate: Boolean) {
-    if (isUpdate) {
-      // collect States from Panels
-      history.mutate {
-        optionPanelState.title = optionPanel.titleField.text
-        optionPanelState.description = optionPanel.captionArea.text
-        optionPanelState.plamtumlInlineOptions = optionPanel.stylesArea.text
-      }
+  fun renderDiagram(skipCompile: Boolean) {
+    // collect States from Panels
+    history.mutate {
+      optionPanelState.title = optionPanel.titleField.text
+      optionPanelState.description = optionPanel.captionArea.text
+      optionPanelState.plamtumlInlineOptions = optionPanel.stylesArea.text
     }
-    ExecPlantArch.runAnalyzerBackgroundTask(project, optionPanelState, isUpdate) { result ->
+    ExecPlantArch.runAnalyzerBackgroundTask(project, optionPanelState, skipCompile) { result ->
       runOnEdt {
         optionPanel.markerClassesArea.text = optionPanelState.markerClasses.joinToString("\n")
-        showLibraries.isSelected = optionPanelState.showLibraries
+        optionPanel.updateDisplayControls()
         optionPanelState.librariesDiscovered.addAll(result.containersInDiagram)
         optionPanelState.classesInDiagram.apply {
           clear()
           addAll(result.classesInDiagram)
         }
-        showPackagesDropdown.selectedItem = optionPanelState.showPackages
-        showMethodNamesDropdown.selectedItem = optionPanelState.showUseByMethodNames
         updateUndoRedoButtons()
 
         pngViewerPanel.updatePanel(result.plantUml)
@@ -239,6 +205,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
         librariesToHide.addAll(restored.librariesToHide)
         markerClasses.clear()
         markerClasses.addAll(restored.markerClasses)
+        overriddenSettings = restored.overriddenSettings?.toMutableSet()
         // classesInDiagram und librariesDiscovered sind Render-Ergebnisse
         // und bleiben auf dem aktuellen Stand
       }
@@ -246,18 +213,17 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
     } finally {
       syncingUi = false
     }
-    renderDiagram(true)
+    renderDiagram(skipCompile = true)
     updateUndoRedoButtons()
   }
 
   private fun syncUiFromState() {
-    showMethodNamesDropdown.selectedItem = optionPanelState.showUseByMethodNames
-    showPackagesDropdown.selectedItem = optionPanelState.showPackages
-    showLibraries.isSelected = optionPanelState.showLibraries
     optionPanel.titleField.text = optionPanelState.title
     optionPanel.captionArea.text = optionPanelState.description
     optionPanel.stylesArea.text = optionPanelState.plamtumlInlineOptions
     optionPanel.markerClassesArea.text = optionPanelState.markerClasses.joinToString("\n")
+    optionPanel.updateDisplayControls()
+    optionPanel.syncOverrideControls()
   }
 
   private fun updateUndoRedoButtons() {
@@ -282,6 +248,7 @@ class DiagramEditor(private val diagramFile: VirtualFile) :
   override fun removePropertyChangeListener(p0: PropertyChangeListener) {}
 
   override fun dispose() {
+    sideMenu.unregister(this)
     Disposer.dispose(disposable)
   }
 

@@ -39,6 +39,15 @@ class ConfigurationTest :
         config.showMethodNames shouldBe UseByMethodNames.DEFINITION
       }
 
+      "showLibraries default and level0 defaults can be changed" {
+        val config = Configuration()
+        config.showLibraries shouldBe false
+        config.showLibraries = true
+        config.showLibraries shouldBe true
+        config.level0PlantumlOptions = "custom level0"
+        config.level0PlantumlOptions shouldBe "custom level0"
+      }
+
       "showPackages can be changed" {
         val config = Configuration()
         config.showPackages = ShowPackages.FLAT

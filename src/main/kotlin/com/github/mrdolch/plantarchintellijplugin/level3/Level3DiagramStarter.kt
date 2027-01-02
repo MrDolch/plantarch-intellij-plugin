@@ -19,7 +19,7 @@ import java.nio.file.Paths
  */
 object Level3DiagramStarter {
   fun openForClass(project: Project, className: String) {
-    val configuration = project.getService(PersistConfigurationService::class.java).state
+    val configuration = PersistConfigurationService.getInstance().state
     val options = OptionPanelState.createDefaultOptionPanelState(project, className, configuration)
 
     writeDiagramAndOpenEditor(

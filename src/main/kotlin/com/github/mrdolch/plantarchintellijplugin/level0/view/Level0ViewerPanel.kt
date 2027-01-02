@@ -35,7 +35,11 @@ import org.apache.batik.transcoder.TranscoderOutput
 import org.apache.batik.transcoder.image.PNGTranscoder
 
 /** Simple PlantUML image viewer for the Level-0 diagram editor. */
-class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
+class Level0ViewerPanel(
+  puml: String,
+  private val project: Project,
+  private val onShowSideMenu: () -> Unit = {},
+) : JPanel() {
   private lateinit var image: BufferedImage
   lateinit var svg: String
   lateinit var puml: String
@@ -150,6 +154,10 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
     )
   }
 
+  fun showGeneralContextMenu(invoker: java.awt.Component, x: Int, y: Int) {
+    buildGeneralPopup().show(invoker, x, y)
+  }
+
   private fun buildGeneralPopup(): JPopupMenu =
     JPopupMenu().apply {
       add(
@@ -169,6 +177,12 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
           addActionListener {
             CopyPasteManager.getInstance().setContents(Level0SvgTransferable(svg))
           }
+        },
+      )
+      addSeparator()
+      add(
+        JMenuItem(I18n.message("popup.menu.show.side.menu")).apply {
+          addActionListener { onShowSideMenu() }
         },
       )
     }

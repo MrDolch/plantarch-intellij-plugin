@@ -52,6 +52,7 @@ class PngViewerPanel(
   private val history: StateHistory,
   val onUndo: () -> Unit,
   val onRedo: () -> Unit,
+  private val onShowSideMenu: () -> Unit = {},
   val onChange: () -> Unit,
 ) : JPanel(), Serializable {
   private lateinit var image: BufferedImage
@@ -253,6 +254,10 @@ class PngViewerPanel(
     addMouseListener(listener)
   }
 
+  fun showGeneralContextMenu(invoker: Component, x: Int, y: Int) {
+    buildGeneralPopup().show(invoker, x, y)
+  }
+
   private fun buildGeneralPopup(): JPopupMenu =
     JPopupMenu().apply {
       add(
@@ -391,7 +396,17 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
+
+  private fun JPopupMenu.addShowSideMenu() {
+    addSeparator()
+    add(
+      JMenuItem(I18n.message("popup.menu.show.side.menu")).apply {
+        addActionListener { onShowSideMenu() }
+      },
+    )
+  }
 
   // Generischer Helfer für Checkbox-Menüs, die auf Boolean-Properties binden
   private fun <T> buildCheckboxMenu(
@@ -511,6 +526,7 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
 
   private fun buildLibraryPopup(libraryName: String): JPopupMenu =
@@ -534,6 +550,7 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
 }
 
