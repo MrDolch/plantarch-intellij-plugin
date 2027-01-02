@@ -24,17 +24,48 @@ class I18nTest :
 
       val base = keys("messages/i18n.properties")
       val german = keys("messages/i18n_de.properties")
+      val locales =
+        listOf(
+          "ar",
+          "cs",
+          "da",
+          "de",
+          "eo",
+          "es",
+          "fi",
+          "fr",
+          "he",
+          "hu",
+          "it",
+          "ja",
+          "ko",
+          "nb",
+          "nl",
+          "pl",
+          "pt",
+          "ru",
+          "sv",
+          "th",
+          "uk",
+          "zh",
+        )
 
-      "base and German bundles define the same keys with non-blank values" {
-        base.keys.toSet() shouldBe german.keys.toSet()
-        (base + german).filterValues { it.isBlank() }.keys.shouldBeEmpty()
+      "all locale bundles define the same keys with non-blank values" {
+        locales.forEach { locale ->
+          val bundle = keys("messages/i18n_$locale.properties")
+          bundle.keys shouldBe base.keys
+          bundle.filterValues { it.isBlank() }.keys.shouldBeEmpty()
+        }
       }
 
       "placeholders match across locales" {
         val placeholder = Regex("\\{\\d+\\}")
-        base.forEach { (key, value) ->
-          placeholder.findAll(value).map { it.value }.toSet() shouldBe
-            placeholder.findAll(german.getValue(key)).map { it.value }.toSet()
+        locales.forEach { locale ->
+          val bundle = keys("messages/i18n_$locale.properties")
+          base.forEach { (key, value) ->
+            placeholder.findAll(value).map { it.value }.toSet() shouldBe
+              placeholder.findAll(bundle.getValue(key)).map { it.value }.toSet()
+          }
         }
       }
 
