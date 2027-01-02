@@ -18,7 +18,7 @@ configuration (`build.gradle.kts`, `gradle.properties`).
 
 *PlantArch Live Analyzer* offers developers a temporary architectural view of their code — an X-ray-like window into the current structure, not a permanent documentation artifact. The driving insight: "documentation is in the code," but implicit dependencies are hard to grasp without making them visible. When a developer needs to understand how classes relate *right now*, they open PlantArch, explore the dependency graph, and close it when done.
 
-The plugin turns a Java/Kotlin project's compiled bytecode into an interactive dependency diagram. The user picks a focus class; the plugin scans the project classpath with the ASM bytecode framework, builds a dependency graph, renders a PlantUML class diagram, and presents it as SVG inside the IDE. From the diagram the user can focus or hide classes and libraries, jump to source or to the owning JAR, and undo/redo every interaction. Each diagram is persisted as a `*.plantarch` file (YAML view-state) and can be reopened with the same appearance — but the primary use case is exploration, not archival documentation.
+The plugin turns a Java/Kotlin project's compiled bytecode into an interactive dependency diagram. The user picks a focus class; the plugin scans the project classpath with the ASM bytecode framework, builds a dependency graph, renders a PlantUML class diagram, and presents it as SVG inside the IDE. From the diagram the user can focus or hide classes and libraries, jump to source or to the owning JAR, and undo/redo every interaction with toolbar buttons or keyboard shortcuts. A dockable side menu edits the active diagram's title, caption, marker classes, styles and display options; global defaults apply automatically until a diagram overrides a setting locally. Each diagram is persisted as a `*.plantarch` file (YAML view-state) and can be reopened with the same appearance — but the primary use case is exploration, not archival documentation.
 
 === 1.1 Requirements Overview
 
@@ -27,12 +27,12 @@ The plugin turns a Java/Kotlin project's compiled bytecode into an interactive d
 | R1 | Generate a dependency diagram (PlantUML class diagram) for a user-selected focus class.
 | R2 | Analyze *bytecode* (not source/PSI) so that dependencies into compiled libraries are captured.
 | R3 | Render the result as SVG and display it interactively inside the IDE.
-| R4 | Let the user focus/hide classes and libraries and re-render on the fly.
+| R4 | Let the user focus/hide classes and libraries and re-render on the fly, with side-menu edits triggering a refresh.
 | R5 | Navigate from a diagram element to the source file (JumpToSource) or the owning JAR (JumpToLibrary).
 | R6 | Persist the diagram as a `*.plantarch` file and reopen it with the same view state.
-| R7 | Support undo/redo of diagram interactions.
+| R7 | Support undo/redo of diagram interactions via toolbar buttons and keyboard shortcuts.
 | R8 | Show library dependencies (JARs as container objects) and method names on the dependency arrows.
-| R9 | Be configurable per project (default marker classes, PlantUML inline options, package/method display).
+| R9 | Provide global defaults (marker classes, PlantUML inline options, package/method/library display, Level-0 collectors) with automatic per-diagram local overrides and reset actions.
 | R10 | Degrade gracefully: partial analysis errors are shown, not fatal.
 |===
 
@@ -72,6 +72,8 @@ The plugin turns a Java/Kotlin project's compiled bytecode into an interactive d
 | Concurrency | A single global analysis at a time (`ExecPlantArch.TaskLock`); a pending job is kept and run when the lock frees.
 | Input | Compiled bytecode. Pure-source code without `.class` output cannot be analyzed (source paths are only used for JumpToSource).
 | Threading | Analysis off the EDT (`DefaultExecutor`); all UI mutation on the EDT (`readAction`/`invokeLater`).
+| Diagram storage | Temporary `*.plantarch` files in the system temp directory (ephemeral by design).
+| Settings scope | Global defaults are stored application-wide (`PersistConfigurationService`); local overrides live in each diagram's YAML state.
 |===
 
 == 3. System Scope and Business Context
@@ -86,7 +88,7 @@ image::images/level-0-system-context.svg[Level-0 System Context Diagram]
 
 ||===
 || Actor / System | Interaction
-|| Developer / architect (user) | Triggers analysis (Tools menu), explores the diagram interactively, navigates to source or JARs.
+|| Developer / architect (user) | Triggers analysis (Tools menu or side-menu start panel), edits diagram options in the docked side menu, explores the diagram interactively, navigates to source or JARs.
 || IntelliJ IDEA (host) | Provides the project model, classpath, PSI, VFS, editor framework, actions, settings.
 || Project classpath | Input: the project's compiled classes and dependency JARs (incl. the JDK / JRT modules).
 || PlantUML (bundled library) | Renders the generated PlantUML text to SVG.
@@ -99,10 +101,11 @@ External interfaces the plugin uses or exposes:
 
 |===
 | Interface | Type | Used for
-| Tools menu action `StartNewPlantArchDiagram` | `AnAction` | Entry point: start a new diagram.
-| Editor toolbar action `ReanalyzePlantArchDiagram` | `AnAction` | Re-run the analysis for the open diagram.
-| `*.plantarch` file type + editor | `FileType` / `FileEditorProvider` | Persist and reopen diagrams.
-| Settings (`SearchableConfigurable`) | `projectConfigService` | Per-project default configuration.
+| Tools menu actions `PlantArch.ShowDiagram` / `PlantArch.ShowLevel0Diagram` | `AnAction` | Entry points: start a Level-3 class diagram or a Level-0 system-context diagram.
+| Side-menu tool window `PlantArch.SideMenu` | `ToolWindowFactory` | Start panel (Level-0 always, Level-3 when a class editor is active) and options/caption/style/marker panel for the active PlantArch editor.
+| Editor toolbar + context menu | Swing controls | Refresh, diagram actions dropdown, Undo/Redo, title/caption editing, dependency filtering.
+| `*.plantarch` file type + editor | `FileType` / `FileEditorProvider` | Persist and reopen diagrams; temp files are opened with the same editor provider.
+| Settings (`SearchableConfigurable`, `applicationConfigurable`) | `PersistConfigurationService` | Global default configuration (Level-3 and Level-0 options and collectors).
 | PSI / `JavaPsiFacade` | platform API | JumpToSource (resolve a class to its source file).
 | Project View / `JarFileSystem` | platform API | JumpToLibrary (select the owning JAR).
 | Notifications (`PlantArch` group) | platform API | User feedback (e.g. "class not found", analysis errors).
@@ -123,6 +126,15 @@ The solution rests on a few basic decisions (detailed in <<9, section 9>>):
   requests are queued as a pending job.
 * *Errors as data*. Analysis problems are collected as `AsmError` values and shown inside
   the diagram; a partial result still renders.
+* *Global defaults with local overrides*. Settings provide application-wide defaults; editing
+  an option in a diagram marks it as a local override, and reset buttons restore the global
+  value. This keeps recurring defaults stable while allowing per-diagram experimentation.
+* *Dockable side menu*. Options live in a project-level tool window bound to the active
+  PlantArch editor instead of consuming diagram width; its start panel offers diagram creation
+  even when no diagram is open.
+* *Local undo/redo with shortcuts*. Because diagram files live in the temporary directory,
+  undo/redo uses a per-editor `StateHistory` snapshot stack with local editor-scoped key
+  bindings (`Ctrl+Z`, `Ctrl+Shift+Z`/`Ctrl+Y`; `Cmd` on macOS) rather than the IDE text undo stack.
 
 == 5. Building Block View
 
@@ -136,11 +148,11 @@ the view layers (`level0/view`, `level3/view`) are IDE-specific.
 |===
 | Building block | Responsibility
 | `asm` | IDE-independent bytecode analysis core: container scanning, the class-dependency graph (ASM) and its cache. `Asm` is a facade that delegates to the Level-3 pipeline.
-| `configuration` | Per-project default configuration (data, persistence service, settings UI).
-| `diagram` | `.plantarch` editor host (`DiagramEditorProvider`, `DragScrollPane`) and navigation helpers (`JumpToSource`, `JumpToLibrary`, `ProjectClassChooser`).
-| `level0` | Level-0 system-context diagram: collectors, model, generator, option panel, viewer.
-| `level3` | Level-3 class diagram: pipeline, cleaner, renderer, collector, editor, option panel, viewer.
-| `I18n` | Localized messages via `DynamicBundle` (`messages/i18n.properties`, `messages/i18n_de.properties`).
+| `configuration` | Global default configuration (data, application-level persistence service, settings UI) incl. Level-0 collector defaults.
+| `diagram` | `.plantarch` editor host (`DiagramEditorProvider`, `DragScrollPane`), dockable side-menu tool window (`SideMenuToolWindowFactory` / `SideMenuToolWindowService`) and navigation helpers (`JumpToSource`, `JumpToLibrary`, `ProjectClassChooser`).
+| `level0` | Level-0 system-context diagram: collectors, model, generator, starter, option panel, viewer (left-click drill-down to Level-3).
+| `level3` | Level-3 class diagram: pipeline, cleaner, renderer, collector, starter, editor, side-menu option panel, viewer.
+| `I18n` | Localized messages via `DynamicBundle` (`messages/i18n.properties` plus 22 locale bundles, including `messages/i18n_de.properties`).
 |===
 
 Overall flow (text form):
@@ -148,34 +160,41 @@ Overall flow (text form):
 Level-3 (class diagram):
 
 ....
-ActionStartNewDiagram --class from editor or ProjectClassChooser--> Level3DiagramStarter
-    |                                                                 |
-    |                                                                 v
-    |                                              write dependency-diagram-*.plantarch, open editor
-    |                                                                 |
-    |                                                                 v
-    |                                              DiagramEditor (FileEditor) --user clicks "Render"-->
-    |                                                                 |
-    |                                                                 v
-    |                                              ExecPlantArch (background task, TaskLock)
-    |                                                                 |
-    |                                                                 v
-    |                                              Level3DiagramPipeline.generate
-    |                                              (collectors -> model -> cleaner -> renderer)
-    |                                                                 |
-    |                                                                 v  Result(plantuml, entries, libraries, errors)
-    *.plantarch virtual file <--YAML state-- DiagramEditor <---------+
-                                                                    |
-                                                                    v
-                                                          PngViewerPanel (SVG + interaction)
-                                                                    |
-                                                          OptionPanel / StateHistory / OptionPanelState
+ActionStartNewDiagram / side-menu start panel
+    |  current class from editor, or ProjectClassChooser
+    v
+Level3DiagramStarter -> write dependency-diagram-*.plantarch, open editor
+    |
+    v
+DiagramEditor (FileEditor) --refresh / side-menu change / initial compile-->
+    |
+    v
+ExecPlantArch (background task, TaskLock)
+    |
+    v
+Level3DiagramPipeline.generate
+    (collectors -> model -> cleaner -> renderer -> Result(plantuml, entries, libraries, errors))
+    |
+    v
+*.plantarch virtual file <--YAML state + local overrides-- DiagramEditor
+                                                             |
+                     +---------------------------------------+-------------------+
+                     v                                                           v
+           PngViewerPanel (SVG + interaction)                 SideMenuToolWindowService -> OptionPanel
+           click/edit/filter -> StateHistory.mutate           option/caption/marker/style edit -> mutate
+                     |                                                           |
+                     v                                                           v
+           re-render (skipCompile = true)                 full refresh (skipCompile = false)
+           Undo/Redo (toolbar or Ctrl+Z/Ctrl+Shift+Z/Ctrl+Y)
 ....
 
 Level-0 (system context):
 
 ....
-ActionShowLevel0Diagram --> Level0DiagramGenerator.generate(project, options)
+ActionShowLevel0Diagram / side-menu start panel
+    |
+    v
+Level0DiagramStarter -> Level0DiagramGenerator.generate(project, options)
     |                          |
     |                          v  collectAll: the Level-0 collectors share one AnalysisCache
     |                    Level-0 model (elements + relationships)
@@ -188,9 +207,12 @@ write level-0-diagram-*.plantarch  -->  DiagramEditorProvider dispatches by file
     |
     v
 Level0DiagramEditor (FileEditor) --> Level0ViewerPanel (SVG)
-    |
-    v  right-click on an interface: drill-down into a class
-Level3DiagramStarter.openForClass --> a new Level-3 diagram
+    |                                    |
+    |                                    v  left-click mapped element (right-click menu entry also available):
+    |                                       drill-down into a class
+    |                                    Level3DiagramStarter.openForClass --> a new Level-3 diagram
+    v
+SideMenuToolWindowService -> Level0OptionPanel (collector/style overrides + Refresh)
 ....
 
 === 5.2 Building Block Level 2 — Decomposition
@@ -210,9 +232,9 @@ Level3DiagramStarter.openForClass --> a new Level-3 diagram
 
 |===
 | Element | Responsibility
-| `Configuration` | Data class of per-project defaults (marker classes, PlantUML inline options, `showMethodNames`, `showPackages`) with `DEFAULT_*` constants.
-| `PersistConfigurationService` | Project-level service that loads/saves `Configuration` as YAML (kaml) in the project `.idea`/workspace storage.
-| `ConfigurationPanel` | `SearchableConfigurable` settings UI (Tools → PlantArch Live Analyzer).
+| `Configuration` | Data class of global defaults (marker classes, PlantUML inline options, `showMethodNames`, `showPackages`, `showLibraries`, Level-0 inline options, enabled collectors and collector excludes).
+| `PersistConfigurationService` | Application-level `PersistentStateComponent` that loads/saves `Configuration` in `plantArch-live-analyzer.xml` via the IntelliJ settings store.
+| `ConfigurationPanel` | `SearchableConfigurable` registered as `applicationConfigurable` settings UI (Settings → Tools → PlantArch Live Analyzer).
 |===
 
 ==== `diagram` (editor host + navigation)
@@ -220,6 +242,9 @@ Level3DiagramStarter.openForClass --> a new Level-3 diagram
 |===
 | Element | Responsibility
 | `DiagramEditorProvider` | `FileEditorProvider` for `*.plantarch` files; dispatches by filename prefix: `level-0-diagram-*` to `Level0DiagramEditor`, `dependency-diagram-*` to `DiagramEditor`.
+| `SideMenuToolWindowFactory` | `ToolWindowFactory` for the docked `PlantArch.SideMenu` tool window (title, stripe title, custom icon); initializes the welcome/start content.
+| `SideMenuToolWindowService` | Project-level service that binds one side-menu content to the active PlantArch editor, swaps the editor's option panel on selection changes, and shows the start panel when no PlantArch editor is active.
+| `SideMenuWelcomePanel` | Start panel offering "Start Level-0 diagram" always and "Render Level-3 diagram" only when the active editor is a class source editor.
 | `DragScrollPane` | Scroll pane with drag-to-pan for large diagrams; shared by both editors.
 | `ProjectClassChooser` | Dialog to pick the focus class(es) from the project.
 | `JumpToSource` | Resolves a class (FQN or short name) to its source file via PSI and opens it; popup chooser on ambiguity.
@@ -230,7 +255,8 @@ Level3DiagramStarter.openForClass --> a new Level-3 diagram
 
 |===
 | Element | Responsibility
-| `ActionShowLevel0Diagram` | `AnAction` (Tools menu): generates the Level-0 diagram in the background and opens it.
+| `ActionShowLevel0Diagram` | `AnAction` (Tools menu): delegates to `Level0DiagramStarter.renderAndOpen`.
+| `Level0DiagramStarter` | Generates a Level-0 diagram in the background, writes a temporary `level-0-diagram-*.plantarch` file and opens it; shared by the action and side-menu start panel.
 | `Level0DiagramGenerator` | `generate` runs the collectors (`collectAll`) into a `Level0Model`, then renders PlantUML.
 | `Level0Collector` / `ContextLevel0Collector` | Collector interface: `collect(project, cache)` returns a `Level0Model`, plus `isApplicable`. The context variant works on `Level0ProjectContext` (IDE-independent, testable).
 | `Level0CollectorRegistry` | Registry of the Level-0 collectors; `default()` registers Gradle, Maven, RestApi, Database, MessageQueue, Service, MainMethod and PluginExtensions.
@@ -238,22 +264,22 @@ Level3DiagramStarter.openForClass --> a new Level-3 diagram
 | `Level0Model` / `AnalysisCache` | The Level-0 graph model (elements + relationships) and the cache shared across collectors.
 | `Level0Configuration` / `Level0ConfigFiles` | Level-0 options (enabled collectors, exclude patterns) and their (de)serialization.
 | `Level0Bytecode` / `Level0ProjectContext` | Lightweight bytecode parsing and an IDE-independent project view for collectors.
-| `level0/view/*` | `Level0DiagramEditor` (FileEditor), `Level0OptionPanel` (collector toggles), `Level0OptionPanelState` (YAML state), `Level0ViewerPanel` (diagram rendering).
+| `level0/view/*` | `Level0DiagramEditor` (FileEditor), `Level0OptionPanel` (collector toggles, excludes, title, caption, styles in the side menu), `Level0OptionPanelState` (YAML state incl. local overrides), `Level0ViewerPanel` (diagram rendering, left-click Level-3 drill-down and context menu).
 |===
 
 ==== `level3` (class diagram)
 
 |===
 | Element | Responsibility
-| `ActionStartNewDiagram` | `AnAction` (Tools menu): uses the current editor's class or opens the class chooser, then starts a diagram.
-| `Level3DiagramStarter` | Creates a new `*.plantarch` diagram file for a class and opens it; shared by the action and the Level-0 drill-down.
+| `ActionStartNewDiagram` | `AnAction` (Tools menu): uses `Level3DiagramStarter.currentClassName` or opens `ProjectClassChooser`, then starts a diagram.
+| `Level3DiagramStarter` | Resolves the current class (`currentClassName`) and creates a new `*.plantarch` diagram file for a class and opens it; shared by the action, side-menu start panel and Level-0 drill-down.
 | `Level3DiagramPipeline` | Orchestrates the Level-3 run: collectors, merge into a `Level3ClassModel`, cleaner, renderer, `Result`.
 | `Level3Collector` / `Level3CollectorRegistry` | Collector interface (`collect(request)` returns a `Level3ClassModel`) and registry; `createDefault()` registers the AsmBytecodeCollector.
 | `level3/collector/AsmBytecodeCollector` | Collects class dependencies from compiled bytecode via the `asm` core.
 | `Level3ClassModel` / `Level3AnalysisRequest` | The Level-3 graph model and the analysis request (focus classes, classpath, options).
 | `Level3ModelCleaner` | Cleans the model before rendering.
 | `Level3PlantUmlRenderer` | Renders the cleaned model to PlantUML with sorted, stable output.
-| `level3/view/*` | `DiagramEditor` (FileEditor hub), `ExecPlantArch` (background task + `TaskLock`), `PngViewerPanel`, `OptionPanel`, `OptionPanelState`, `StateHistory`, `SvgClassBox`, `ClassEntry`.
+| `level3/view/*` | `DiagramEditor` (FileEditor hub: toolbar, refresh, side-menu binding, local undo/redo shortcuts), `ExecPlantArch` (background task + `TaskLock`), `PngViewerPanel`, `OptionPanel` (side-menu controls incl. reset buttons), `OptionPanelState` (YAML state incl. `overriddenSettings`), `StateHistory`, `SvgClassBox`, `ClassEntry`.
 |===
 
 === 5.3 Building Block Level 3 — Key Internals
@@ -317,8 +343,10 @@ Level0Model (elements + relationships)
 PlantUML source (String)  --PlantUML SourceStringReader-->  SVG
 ....
 
-The Level-0 option panel lets the user enable or disable individual collectors and set exclude
-patterns; the selection is kept in `Level0OptionPanelState`.
+The Level-0 option panel (hosted in the side menu) lets the user enable or disable individual
+collectors and set exclude patterns; collector/style edits mark the corresponding setting as a
+local override in `Level0OptionPanelState`. Reset buttons restore global defaults; side-menu
+changes and the explicit Refresh button apply the edited state and re-render the diagram.
 
 ==== The view and interaction (`level3/view`)
 
@@ -332,35 +360,64 @@ SVG bytes --Batik PNGTranscoder--> PNG (for display)
 PngViewerPanel (scrollable image)
    |  click -> SvgClassBox.findClassAt / findContainerAt (SVG geometry)
    v
-focus / hide / jump  -->  OptionPanelState (via StateHistory.mutate)
-   |                        |
-   v                        v
-re-render (syncingUi guard)  undo/redo (StateHistory)
+focus / hide / jump / context-menu edits  -->  OptionPanelState (via StateHistory.mutate)
+   |                                              |
+   v                                              v
+re-render immediately (skipCompile = true)  undo/redo (StateHistory + local shortcuts)
+
+Side menu (OptionPanel)
+   |  title / caption / marker / style / display / reset changes -> StateHistory.mutate
+   v
+full refresh (skipCompile = false: compile, clear cache, analyze, render)
+   |
+   v
+sync override indicators + undo/redo button state
 ....
 
 The `syncingUi` boolean in `DiagramEditor` guards against feedback loops: programmatic UI
-updates (from a state change) must not re-trigger the state-change handler. The Level-0 viewer
-renders the system-context diagram the same way; right-clicking an interface there drills down
-into a Level-3 class diagram via `Level3DiagramStarter`.
+updates (from a state change or undo/redo restore) must not re-trigger the state-change handler.
+Viewer interactions render immediately without recompiling, whereas side-menu edits trigger a
+full refresh (`renderDiagram(skipCompile = false)`) through the same callback chain as the
+Refresh button. There is no automatic compile/render timer anymore; the explicit Refresh button
+remains available.
+
+Undo/redo is local to each Level-3 editor: `StateHistory` snapshots are mutated through
+`StateHistory.mutate`, and `DiagramEditor` registers `InputMap`/`ActionMap` bindings on its panel
+(`Ctrl+Z` for undo, `Ctrl+Shift+Z` and `Ctrl+Y` for redo; `Cmd` on macOS). The toolbar Undo/Redo
+buttons and the shortcuts share the same stack, and keyboard shortcuts only apply while focus is
+inside the PlantArch editor, so text editors and side-menu fields keep their native undo behavior.
+
+Global defaults are applied when a diagram is created or loaded from a legacy file; editing a
+global-capable control marks it as a local override (`overriddenSettings`), and reset buttons
+restore the global value and become disabled again when no override remains. The Level-0 viewer
+renders the system-context diagram the same way; left-clicking a mapped element (or using the
+context-menu entry) drills down into a Level-3 class diagram via `Level3DiagramStarter`.
 
 == 6. Runtime View
 
 === 6.1 Runtime Scenario 1 — Starting an Analysis
 
 ....
-User → Tools ▸ Start New PlantArch Diagram
-  → ProjectClassChooser picks the focus class(es)
+User → Tools ▸ Start New PlantArch Diagram (or side-menu start panel)
+  → Level3DiagramStarter.currentClassName / ProjectClassChooser picks the focus class
+  → Level3DiagramStarter creates a temp dependency-diagram-*.plantarch with initial YAML state
+       (global Configuration defaults applied; overriddenSettings empty)
+  → open DiagramEditor
+  → DiagramEditor detects the initial placeholder diagram → renderDiagram(skipCompile = false)
   → ExecPlantArch.runAnalyzerBackgroundTask
-       ├─ TaskLock busy?  → cancel pending, set pendingJob (single-analysis policy)
-       ├─ ClasspathSnapshot: root classes + classpath jars + source paths + project root
-       ├─ read project Configuration (PersistConfigurationService) → Asm.Parameters
-       └─ DefaultExecutor: Asm.analyzeClasses(classPath, parameters)   [off the EDT]
-            → Result(plantuml, classEntries, containerEntries, libraries, errors)
-  → create *.plantarch virtual file (YAML state) + open DiagramEditor
+       ├─ TaskLock busy?  → store pendingJob (single-analysis policy)
+       ├─ compile synchronously unless skipCompile
+       ├─ clear ContainersCache after compile
+       ├─ read OptionPanelState → Asm.Parameters
+       └─ background task: Asm.renderDiagram(parameters)   [off the EDT]
+            → Result(plantuml, classes, containers, libraries, errors)
+  → write *.plantarch (PlantUML + YAML state block) and update PngViewerPanel on the EDT
 ....
 
 The whole ASM scan and PlantUML generation happen on a background executor; the resulting
-editor is opened on the EDT.
+editor is opened on the EDT. The Level-0 flow is analogous: `Level0DiagramStarter` loads
+`Level0Configuration` + global defaults, runs the Level-0 collectors in the background and opens
+`Level0DiagramEditor` with a `level-0-diagram-*.plantarch` file.
 
 === 6.2 Runtime Scenario 2 — Interacting with the Diagram
 
@@ -370,8 +427,16 @@ User clicks a class box / container in PngViewerPanel
   → focus: add to focus, hide others        ┐
   → hide:  add to classesToHide             ├─ OptionPanelState via StateHistory.mutate
   → jump:  JumpToSource / JumpToLibrary     ┘
-  → DiagramEditor re-renders (syncingUi guard prevents a feedback loop)
-  → undo/redo restores a previous OptionPanelState snapshot
+  → DiagramEditor re-renders immediately (skipCompile = true)
+
+User edits a setting in the side menu (title, caption, marker, styles, display, reset)
+  → OptionPanel updates OptionPanelState and marks the setting overridden
+  → StateHistory.mutate records snapshot
+  → onChange callback updates undo/redo buttons and triggers refresh (skipCompile = false)
+
+User presses Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (or clicks Undo/Redo)
+  → DiagramEditor.undo()/redo() pops a StateHistory snapshot
+  → applyState(restored) with syncingUi guard, re-renders without compile
 ....
 
 === 6.3 Runtime Scenario 3 — Reopening a Diagram
@@ -379,8 +444,9 @@ User clicks a class box / container in PngViewerPanel
 ....
 User opens a *.plantarch file
   → DiagramEditorProvider dispatches by filename prefix (level-0-diagram-* to Level0DiagramEditor, dependency-diagram-* to DiagramEditor)
-  → OptionPanelState loaded from the file's YAML (kaml)
-  → diagram re-rendered from the stored PlantUML / state
+  → OptionPanelState / Level0OptionPanelState loaded from the file's YAML (kaml); legacy files mark all global-capable values overridden
+  → side-menu service registers the editor and binds its OptionPanel to the docked tool window
+  → initial placeholder diagram triggers a full render; otherwise stored PlantUML is shown and re-render uses stored state
 ....
 
 == 7. Deployment View
@@ -391,7 +457,7 @@ The plugin is a pure client-side IDE plugin; there is no backend.
 ┌─────────────────────────────── IntelliJ IDEA            ───────────────────────────────┐
 │  PlantArch Live Analyzer plugin                                                          │
 │    asm / configuration / diagram / level0 / level3 / I18n                                 │
-│    reads: project classpath (jars, dirs, JRT)   writes: *.plantarch files, project config   │
+│    reads: project classpath (jars, dirs, JRT)   writes: temp *.plantarch files, app settings │
 │    renders: PlantUML → SVG → (Batik) PNG                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
             ▲ build & distribute                         ▲ install
@@ -424,25 +490,44 @@ The plugin is a pure client-side IDE plugin; there is no backend.
 
 === 8.3 Persistence
 
-* *Diagram state*: `OptionPanelState` is serialized as YAML (kaml) into the `*.plantarch`
-  virtual file.
-* *Project defaults*: `Configuration` is persisted as YAML by `PersistConfigurationService`
-  (project-level service).
+* *Diagram state*: `OptionPanelState` / `Level0OptionPanelState` are serialized as YAML (kaml)
+  inside the `*.plantarch` virtual file; `overriddenSettings` records which global-capable
+  settings are local overrides. Older files without that field treat all global-capable values
+  as overrides.
+* *Global defaults*: `Configuration` is persisted by the application-level
+  `PersistConfigurationService` (`PersistentStateComponent`, `plantArch-live-analyzer.xml`) in
+  the IntelliJ settings store, including Level-0 collector defaults.
+* *Diagram files*: diagrams are created in the system temp directory (filename prefix
+  `dependency-diagram-` or `level-0-diagram-`) and are ephemeral by design; the editor provider
+  still reopens any saved `*.plantarch` file with its stored state.
 
 === 8.4 Undo/Redo
 
 * `StateHistory` keeps a bounded stack (capacity 50) of deep-copied `OptionPanelState`
   snapshots. `mutate` records a step only on a real change; `undo`/`redo` swap snapshots.
+* It is intentionally local to the editor rather than part of the IDE `UndoManager`: diagram
+  files live in the temp directory and do not participate in the platform document undo stack.
+* Toolbar Undo/Redo buttons and editor-scoped key bindings (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`;
+  `Cmd` equivalents on macOS) call the same `DiagramEditor.undo()`/`redo()` methods. The
+  bindings are registered on the editor panel with `WHEN_ANCESTOR_OF_FOCUSED_COMPONENT`, and
+  the viewer grabs focus on click so shortcuts work when interacting with the diagram.
+* Restoring a snapshot runs `applyState`, which syncs all side-menu controls and override
+  indicators and re-renders without recompiling (`skipCompile = true`).
 
 === 8.5 Interaction / Hit-testing
 
 * Click targets are resolved from the rendered SVG geometry (`SvgClassBox.findClassAt`,
   `findContainerAt`) — there is no separate layout model; the SVG is the source of truth.
+* In Level-3 the viewer supports click-to-focus/hide, Shift-click focus-only, container hide,
+  library hide, title/caption editing and context-menu actions; in Level-0 a left click on a
+  mapped class/interface opens a Level-3 diagram for it (the context-menu entry remains).
+* The context-menu dropdown button in the toolbar opens the same general diagram actions menu
+  (show side menu, undo/redo, copy PNG/SVG/PlantUML, dependency filters, Level-3 drill-down).
 
 === 8.6 Internationalization
 
 * All user-facing strings are localized via `I18n` (`DynamicBundle`, `messages/i18n.properties`) and `<resource-bundle>` in `plugin.xml`.
-* `messages/i18n_de.properties` provides the German translation; `I18nTest` verifies matching keys and placeholders across bundles.
+* The base English bundle is accompanied by 22 locale bundles (`messages/i18n_<locale>.properties`, e.g. `i18n_de.properties`, `i18n_fr.properties`, `i18n_ja.properties`); `I18nTest` verifies matching keys, non-blank values and placeholders across every locale.
 
 === 8.7 Testing
 
@@ -467,6 +552,9 @@ The plugin is a pure client-side IDE plugin; there is no backend.
 | A8 | Filter synthetic/bridge/Object/enum-synthetic members. | Reduce diagram noise. | A few real-but-generated members are hidden.
 | A9 | Kotlin data classes detected heuristically (`@Metadata` + `copy` + `componentN`). | Show data classes distinctly without source access. | Heuristic; exotic cases may be misclassified.
 | A10 | `docsImages` and `level0DocImages` analyze the plugin's own classes. | Documentation images stay in sync with the real renderers. | Doc generation depends on the build classpath; SVG output is machine-dependent.
+| A11 | Local `StateHistory` + editor-scoped Swing key bindings instead of IDE `UndoManager`. | Diagram files live in temp files and do not reliably map to the IDE document undo stack; local history keeps undo/redo self-contained. | Not visible in IDE keymap settings; shortcuts apply while focus is in the PlantArch editor.
+| A12 | Global defaults with automatic per-diagram local overrides. | Avoids retyping recurring settings while allowing per-diagram experimentation; reset buttons make overrides explicit. | State needs `overriddenSettings` and legacy-file migration; UI must track which controls are overridden.
+| A13 | Dockable side-menu tool window bound to the active PlantArch editor. | Keeps diagram options out of the diagram canvas and supports multiple open editors by swapping content. | Requires a project service and editor-selection listener; side-menu styling depends on the IDE theme.
 |===
 
 == 10. Quality Requirements
@@ -485,8 +573,8 @@ Quality
 │     ├── SVG geometry hit-testing
 │     └── focus / hide / jump / undo-redo
 ├── Persistence
-│     ├── *.plantarch + YAML state
-│     └── project config service
+│     ├── *.plantarch + YAML state (incl. local overrides)
+│     └── application-level global defaults
 ├── Robustness
 │     ├── AsmError as data
 │     └── notifications
@@ -500,8 +588,11 @@ Quality
 | Scenario | Response
 | Analyze a large project (thousands of classes) | The scan runs on a background executor; the UI stays responsive; a single lock prevents overlapping scans.
 | A class cannot be resolved during analysis | An `AsmError` is recorded and shown; the rest of the diagram still renders.
-| User reopens a saved diagram | The YAML state restores focus/hidden/libraries/markers and the diagram re-renders identically.
+| User reopens a saved diagram | The YAML state restores focus/hidden/libraries/markers/overrides; global defaults are applied only to non-overridden settings, and the diagram re-renders identically.
+| User edits an option in the side menu | The setting is marked as a local override and a full refresh (compile + analyze + render) is triggered; Reset restores the global default.
+| User presses Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS) in the diagram | The local `StateHistory` restores the previous/next snapshot, syncs the side-menu UI and re-renders without compiling.
 | User clicks an ambiguous short class name | JumpToSource shows a popup chooser to disambiguate.
+| User left-clicks a mapped Level-0 element | A Level-3 diagram opens for that class/interface; right-click still offers the same action in the context menu.
 |===
 
 == 11. Risks and Technical Debts
@@ -528,10 +619,12 @@ Quality
 | `Container` | A classpath entry (JAR, directory, or JRT module) that owns classes.
 | `Klasse` / `Klassenart` | A class in the graph and its kind (class/interface/enum/record/annotation/abstract).
 | `Edge` / `DepKind` | A typed dependency between classes (extends, implements, field, method call, generic, …).
-| `OptionPanelState` | The serializable view-state of a diagram (focus/hidden/visible, libraries, markers, dependencies).
-| `StateHistory` | The undo/redo stack of `OptionPanelState` snapshots.
-| `*.plantarch` | The virtual file type that stores a diagram's YAML state.
+| `OptionPanelState` | The serializable view-state of a Level-3 diagram (focus/hidden/visible, libraries, markers, dependencies, overridden settings).
+| `StateHistory` | The local undo/redo stack of `OptionPanelState` snapshots (capacity 50), shared by toolbar buttons and editor shortcuts.
+| `*.plantarch` | The virtual file type that stores a diagram's PlantUML and YAML state (including legacy reopenable files).
 | `TaskLock` | The global lock that allows only one analysis at a time.
+| Side menu | The dockable `PlantArch.SideMenu` tool window: start actions when no PlantArch editor is active, otherwise the active editor's options/caption/style/marker panel.
+| Global default / local override | Application-wide setting applied to diagrams unless the diagram overrides it; overridden settings can be reset to the global value.
 | JAR container | A dependency JAR shown as an object box with the classes referenced from it.
 | Level-0 | The system-context diagram level: the system under development and the external systems and interfaces it uses or provides.
 | Level-3 | The class-diagram level: classes and their dependencies, analyzed from compiled bytecode.

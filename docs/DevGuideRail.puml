@@ -31,7 +31,7 @@ skinparam monochrome false
 ** ☑ Weitere Optionen
 *** ☑ Tree für Klassen-Selektion
 *** ☑ Default-Block in Diagram
-*** ☑ auto render
+*** ☑ manuelles Aktualisieren (Refresh)
 *** ☑ Marker interfaces
 *** ☑ Colors for Marker interfaces
 *** ☑ run compile
@@ -42,6 +42,11 @@ skinparam monochrome false
 ** ☑ Bugfixes
 *** ☑ ignores package names with Uppercase
 ** ☑ Hide Options
+** ☑ Seitenmenü (dockbares ToolWindow)
+** ☑ Globale Einstellungen mit lokalen Overrides
+** ☑ Kontextmenü-Dropdown
+** ☑ Undo/Redo-Hotkeys
+** ☑ Level-0-Drilldown per Linksklick
 
 
 @endmindmap
