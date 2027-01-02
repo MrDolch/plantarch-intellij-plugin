@@ -17,6 +17,7 @@ import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.awt.event.MouseMotionAdapter
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -34,7 +35,11 @@ import org.apache.batik.transcoder.TranscoderOutput
 import org.apache.batik.transcoder.image.PNGTranscoder
 
 /** Simple PlantUML image viewer for the Level-0 diagram editor. */
-class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
+class Level0ViewerPanel(
+  puml: String,
+  private val project: Project,
+  private val onShowSideMenu: () -> Unit = {},
+) : JPanel() {
   private lateinit var image: BufferedImage
   lateinit var svg: String
   lateinit var puml: String
@@ -49,6 +54,16 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
   init {
     layout = BorderLayout()
     installPopupHandlers()
+    addMouseMotionListener(
+      object : MouseMotionAdapter() {
+        override fun mouseMoved(e: MouseEvent) {
+          val overElement = svgClassBoxes.any { it.rect.contains(e.point) }
+          cursor =
+            if (overElement) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            else Cursor.getDefaultCursor()
+        }
+      },
+    )
     updatePanel(puml)
   }
 
@@ -98,6 +113,15 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
     if (::image.isInitialized) g.drawImage(image, 0, 0, this)
   }
 
+  override fun getToolTipText(e: MouseEvent): String? {
+    val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) } ?: return null
+    return if (box.dataEntity?.let { classAliases[it] } != null) {
+      I18n.message("level0.tooltip.drilldown", box.text)
+    } else {
+      I18n.message("level0.tooltip.element.options")
+    }
+  }
+
   private fun installPopupHandlers() {
     addMouseListener(
       object : MouseAdapter() {
@@ -105,8 +129,11 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
 
         override fun mouseReleased(e: MouseEvent) = maybeShowPopup(e)
 
-        override fun mouseMoved(e: MouseEvent) {
-          cursor = Cursor.getDefaultCursor()
+        override fun mouseClicked(e: MouseEvent) {
+          if (e.button != MouseEvent.BUTTON1) return
+          val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) } ?: return
+          val className = box.dataEntity?.let { classAliases[it] } ?: return
+          Level3DiagramStarter.openForClass(project, className)
         }
 
         private fun maybeShowPopup(e: MouseEvent) {
@@ -134,6 +161,10 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
     )
   }
 
+  fun showGeneralContextMenu(invoker: java.awt.Component, x: Int, y: Int) {
+    buildGeneralPopup().show(invoker, x, y)
+  }
+
   private fun buildGeneralPopup(): JPopupMenu =
     JPopupMenu().apply {
       add(
@@ -153,6 +184,12 @@ class Level0ViewerPanel(puml: String, private val project: Project) : JPanel() {
           addActionListener {
             CopyPasteManager.getInstance().setContents(Level0SvgTransferable(svg))
           }
+        },
+      )
+      addSeparator()
+      add(
+        JMenuItem(I18n.message("popup.menu.show.side.menu")).apply {
+          addActionListener { onShowSideMenu() }
         },
       )
     }

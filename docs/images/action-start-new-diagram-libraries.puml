@@ -5,16 +5,14 @@ class "ActionStartNewDiagram" as e3a05198f568a8f9f8c875ed8ab09a8f<<inFocus>><<cl
     + actionPerformed
     + getActionUpdateThread
 }
+class "Level3DiagramStarter" as 9e92f79245ab73980f7e465196432fbf<<class>>
 class "ProjectClassChooser" as b54e8d1b0e1b6a7d7d8f4230f84cf204<<class>>
 class "I18n" as 5a5a3269a0620fed1d2f8a812fcf3fa7<<class>>
-class "Level3DiagramStarter" as 9e92f79245ab73980f7e465196432fbf<<class>>
-class "ActionStartNewDiagramKt" as d2f93ddef86071eb7dd9770fb833d596<<class>>
 9e92f79245ab73980f7e465196432fbf ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
 b54e8d1b0e1b6a7d7d8f4230f84cf204 ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
+e3a05198f568a8f9f8c875ed8ab09a8f ..> 9e92f79245ab73980f7e465196432fbf : INSTANCE\ncurrentClassName\nopenForClass
 e3a05198f568a8f9f8c875ed8ab09a8f ..> b54e8d1b0e1b6a7d7d8f4230f84cf204 : INSTANCE\nopenProjectClassDialog
 e3a05198f568a8f9f8c875ed8ab09a8f ..> 5a5a3269a0620fed1d2f8a812fcf3fa7 : message
-e3a05198f568a8f9f8c875ed8ab09a8f ..> 9e92f79245ab73980f7e465196432fbf : INSTANCE\nopenForClass
-e3a05198f568a8f9f8c875ed8ab09a8f ..> d2f93ddef86071eb7dd9770fb833d596 : access$tryGetClassName
 object "app-client.jar" as eee048e1769cd4d0f4e8ab05c8274ee5 {
 com.intellij.notification.Notification
 com.intellij.notification.NotificationGroup

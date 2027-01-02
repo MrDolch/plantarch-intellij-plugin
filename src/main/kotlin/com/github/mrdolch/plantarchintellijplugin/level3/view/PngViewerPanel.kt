@@ -52,6 +52,7 @@ class PngViewerPanel(
   private val history: StateHistory,
   val onUndo: () -> Unit,
   val onRedo: () -> Unit,
+  private val onShowSideMenu: () -> Unit = {},
   val onChange: () -> Unit,
 ) : JPanel(), Serializable {
   private lateinit var image: BufferedImage
@@ -69,9 +70,8 @@ class PngViewerPanel(
     addMouseMotionListener(
       object : MouseMotionAdapter() {
         override fun mouseMoved(e: MouseEvent) {
-          val overClass = svgClassBoxes.any { it.rect.contains(e.point) }
           cursor =
-            if (overClass) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            if (isInteractiveAt(e.point)) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
             else Cursor.getDefaultCursor()
         }
       },
@@ -79,46 +79,68 @@ class PngViewerPanel(
     addMouseListener(
       object : MouseAdapter() {
         override fun mouseClicked(e: MouseEvent) {
-          svgClassBoxes
-            .firstOrNull { it.rect.contains(e.point) }
-            ?.let { box ->
-              val simplename = box.text
-              if (simplename.endsWith(".jar")) {
-                if (optionPanelState.librariesDiscovered.contains(simplename))
-                  if (history.mutate { optionPanelState.librariesToHide.add(simplename) })
-                    onChange()
-              } else {
-                val resolved = resolveSvgClassBox(box, optionPanelState.classesInDiagram, puml)
-                val matching =
-                  if (resolved != null) listOf(resolved)
-                  else
-                    optionPanelState.classesInDiagram.filter {
-                      it.substringAfterLast(".", it) == simplename
-                    }
-                if (e.isShiftDown) {
-                  // Shift-Klick: "Focus only this Class" - alle anderen entfernen
-                  matching.firstOrNull()?.let { focusOnlyClass(it) }
-                } else {
-                  // Normaler Klick: Toggle Focus (letzte Klasse bleibt erhalten)
-                  if (
-                    history.mutate {
-                      matching.forEach { classname ->
-                        val wasInFocus = optionPanelState.classesToAnalyze.remove(classname)
-                        if (!wasInFocus || optionPanelState.classesToAnalyze.isNotEmpty()) {
-                          // Entweder wurde sie nicht entfernt (war nicht da), oder es sind noch
-                          // andere da
-                          if (!wasInFocus) optionPanelState.classesToAnalyze.add(classname)
-                        } else {
-                          // Sie war die letzte und wurde entfernt - wieder hinzufügen
-                          optionPanelState.classesToAnalyze.add(classname)
-                        }
-                      }
-                    }
-                  )
-                    onChange()
-                }
+          if (e.button != MouseEvent.BUTTON1) return
+          when {
+            titleBounds?.contains(e.point) == true ->
+              editTextArea(
+                I18n.message("popup.edit.title"),
+                optionPanel.titleField.text,
+              ) { newText ->
+                optionPanel.titleField.text = newText
+                onChange()
               }
-            }
+
+            captionBounds?.contains(e.point) == true ->
+              editTextArea(
+                I18n.message("popup.edit.caption"),
+                optionPanel.captionArea.text,
+              ) { newText ->
+                optionPanel.captionArea.text = newText
+                onChange()
+              }
+
+            else ->
+              svgClassBoxes
+                .firstOrNull { it.rect.contains(e.point) }
+                ?.let { box ->
+                  val simplename = box.text
+                  if (simplename.endsWith(".jar")) {
+                    if (optionPanelState.librariesDiscovered.contains(simplename))
+                      if (history.mutate { optionPanelState.librariesToHide.add(simplename) })
+                        onChange()
+                  } else {
+                    val resolved = resolveSvgClassBox(box, optionPanelState.classesInDiagram, puml)
+                    val matching =
+                      if (resolved != null) listOf(resolved)
+                      else
+                        optionPanelState.classesInDiagram.filter {
+                          it.substringAfterLast(".", it) == simplename
+                        }
+                    if (e.isShiftDown) {
+                      // Shift-Klick: "Focus only this Class" - alle anderen entfernen
+                      matching.firstOrNull()?.let { focusOnlyClass(it) }
+                    } else {
+                      // Normaler Klick: Toggle Focus (letzte Klasse bleibt erhalten)
+                      if (
+                        history.mutate {
+                          matching.forEach { classname ->
+                            val wasInFocus = optionPanelState.classesToAnalyze.remove(classname)
+                            if (!wasInFocus || optionPanelState.classesToAnalyze.isNotEmpty()) {
+                              // Entweder wurde sie nicht entfernt (war nicht da), oder es sind noch
+                              // andere da
+                              if (!wasInFocus) optionPanelState.classesToAnalyze.add(classname)
+                            } else {
+                              // Sie war die letzte und wurde entfernt - wieder hinzufügen
+                              optionPanelState.classesToAnalyze.add(classname)
+                            }
+                          }
+                        }
+                      )
+                        onChange()
+                    }
+                  }
+                }
+          }
         }
       },
     )
@@ -182,34 +204,35 @@ class PngViewerPanel(
     g.drawImage(image, 0, 0, this)
   }
 
+  private fun isInteractiveAt(point: Point): Boolean =
+    svgClassBoxes.any { it.rect.contains(point) } ||
+      titleBounds?.contains(point) == true ||
+      captionBounds?.contains(point) == true
+
+  override fun getToolTipText(e: MouseEvent): String? {
+    val point = e.point
+    svgClassBoxes
+      .firstOrNull { it.rect.contains(point) }
+      ?.let { box ->
+        return when {
+          box.text.endsWith(".jar") -> I18n.message("editor.tooltip.library.hide", box.text)
+          e.isShiftDown -> I18n.message("editor.tooltip.class.focus", box.text)
+          else -> I18n.message("editor.tooltip.class.toggle", box.text)
+        }
+      }
+    if (titleBounds?.contains(point) == true) return I18n.message("editor.tooltip.title.edit")
+    if (captionBounds?.contains(point) == true) return I18n.message("editor.tooltip.caption.edit")
+    return null
+  }
+
   private fun installPopupHandlers() {
     val listener =
       object : MouseAdapter() {
         private fun maybeShowPopup(e: MouseEvent) {
           if (!e.isPopupTrigger) return
           val box = svgClassBoxes.firstOrNull { it.rect.contains(e.point) }
-          val titleUnderMouse = titleBounds?.contains(e.point) ?: false
-          val captionUnderMouse = captionBounds?.contains(e.point) ?: false
           val popup =
             when {
-              titleUnderMouse ->
-                buildTextAreaPopup(
-                  I18n.message("popup.edit.title"),
-                  optionPanel.titleField.text,
-                ) { newText ->
-                  optionPanel.titleField.text = newText
-                  onChange()
-                }
-
-              captionUnderMouse ->
-                buildTextAreaPopup(
-                  I18n.message("popup.edit.caption"),
-                  optionPanel.captionArea.text,
-                ) { newText ->
-                  optionPanel.captionArea.text = newText
-                  onChange()
-                }
-
               box == null -> buildGeneralPopup()
               box.text.endsWith(".jar") -> buildLibraryPopup(box.text)
               else ->
@@ -229,6 +252,10 @@ class PngViewerPanel(
         override fun mouseReleased(e: MouseEvent) = maybeShowPopup(e)
       }
     addMouseListener(listener)
+  }
+
+  fun showGeneralContextMenu(invoker: Component, x: Int, y: Int) {
+    buildGeneralPopup().show(invoker, x, y)
   }
 
   private fun buildGeneralPopup(): JPopupMenu =
@@ -369,7 +396,17 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
+
+  private fun JPopupMenu.addShowSideMenu() {
+    addSeparator()
+    add(
+      JMenuItem(I18n.message("popup.menu.show.side.menu")).apply {
+        addActionListener { onShowSideMenu() }
+      },
+    )
+  }
 
   // Generischer Helfer für Checkbox-Menüs, die auf Boolean-Properties binden
   private fun <T> buildCheckboxMenu(
@@ -409,23 +446,16 @@ class PngViewerPanel(
     fun result(): String = textArea.text.trimEnd()
   }
 
-  fun buildTextAreaPopup(
+  private fun editTextArea(
     dialogTitle: String,
     content: String,
-    onTitleChanged: (String) -> Unit,
-  ): JPopupMenu =
-    JPopupMenu().apply {
-      add(
-        JMenuItem(dialogTitle).apply {
-          addActionListener {
-            val dialog = EditDialog(dialogTitle, content)
-            if (dialog.showAndGet()) {
-              onTitleChanged(dialog.result())
-            }
-          }
-        },
-      )
+    onTextChanged: (String) -> Unit,
+  ) {
+    val dialog = EditDialog(dialogTitle, content)
+    if (dialog.showAndGet()) {
+      onTextChanged(dialog.result())
     }
+  }
 
   fun buildListPopup(
     dialogTitle: String,
@@ -496,6 +526,7 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
 
   private fun buildLibraryPopup(libraryName: String): JPopupMenu =
@@ -519,6 +550,7 @@ class PngViewerPanel(
           }
         },
       )
+      addShowSideMenu()
     }
 }
 

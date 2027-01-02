@@ -2,10 +2,12 @@ package com.github.mrdolch.plantarchintellijplugin.configuration
 
 import com.github.mrdolch.plantarchintellijplugin.asm.ShowPackages
 import com.github.mrdolch.plantarchintellijplugin.asm.UseByMethodNames
+import com.github.mrdolch.plantarchintellijplugin.level0.Level0CollectorRegistry
 
 class Configuration {
   var showMethodNames: UseByMethodNames = UseByMethodNames.FOCUSED_ONLY
   var showPackages: ShowPackages = ShowPackages.NONE
+  var showLibraries: Boolean = false
   var plantumlOptions: String =
     """
     skinparam linetype polyline
@@ -52,4 +54,9 @@ class Configuration {
     Stateless
     """
       .trimIndent()
+
+  var level0PlantumlOptions: String = "skinparam linetype polyline"
+  var level0EnabledCollectors: MutableSet<String> =
+    Level0CollectorRegistry.default().getCollectors().map { it.id }.toMutableSet()
+  var level0CollectorExcludes: MutableMap<String, String> = mutableMapOf()
 }

@@ -89,6 +89,62 @@ skinparam linetype polyline
         testee.svg shouldContain "PngViewerPanelKt"
       }
 
+      "should show hand cursor over clickable class boxes and default cursor elsewhere" {
+        fun moveTo(point: java.awt.Point) {
+          testee.dispatchEvent(
+            MouseEvent(
+              testee,
+              MouseEvent.MOUSE_MOVED,
+              System.currentTimeMillis(),
+              0,
+              point.x,
+              point.y,
+              0,
+              false,
+            ),
+          )
+        }
+
+        val box = collectSvgClassBoxes(testee.svg).first()
+        moveTo(java.awt.Point(box.rect.x + box.rect.width / 2, box.rect.y + box.rect.height / 2))
+        testee.cursor.type shouldBe java.awt.Cursor.HAND_CURSOR
+
+        moveTo(java.awt.Point(-1, -1))
+        testee.cursor.type shouldBe java.awt.Cursor.DEFAULT_CURSOR
+      }
+
+      "should show shift-aware tooltips over clickable class boxes" {
+        fun tooltipAt(point: java.awt.Point, shiftDown: Boolean): String? =
+          testee.getToolTipText(
+            MouseEvent(
+              testee,
+              MouseEvent.MOUSE_MOVED,
+              System.currentTimeMillis(),
+              if (shiftDown) java.awt.event.InputEvent.SHIFT_DOWN_MASK else 0,
+              point.x,
+              point.y,
+              0,
+              false,
+            ),
+          )
+
+        val box = collectSvgClassBoxes(testee.svg).first { !it.text.endsWith(".jar") }
+        val center =
+          java.awt.Point(box.rect.x + box.rect.width / 2, box.rect.y + box.rect.height / 2)
+
+        tooltipAt(center, false) shouldBe
+          com.github.mrdolch.plantarchintellijplugin.I18n.message(
+            "editor.tooltip.class.toggle",
+            box.text,
+          )
+        tooltipAt(center, true) shouldBe
+          com.github.mrdolch.plantarchintellijplugin.I18n.message(
+            "editor.tooltip.class.focus",
+            box.text,
+          )
+        tooltipAt(java.awt.Point(-1, -1), false) shouldBe null
+      }
+
       "should toggle exactly the clicked class when simple names are ambiguous" {
         // Aktueller Generator-Output in allen drei Modi: "<Kurzname>" as <md5> —
         // FLAT/NESTED zusätzlich in manuellen Paket-Clustern. Beide Foo-Boxen haben
@@ -154,6 +210,7 @@ interface "Foo" as $md5B
               {},
               {},
               {},
+              {},
             )
 
           // Boxes unabhängig nachrechnen (gleiches puml -> gleiches SVG -> gleiche Rects)
@@ -172,11 +229,12 @@ interface "Foo" as $md5B
                 panel,
                 MouseEvent.MOUSE_CLICKED,
                 System.currentTimeMillis(),
-                0,
+                java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
                 box.rect.x + box.rect.width / 2,
                 box.rect.y + box.rect.height / 2,
                 1,
                 false,
+                MouseEvent.BUTTON1,
               )
             panel.dispatchEvent(event)
             state.classesToAnalyze shouldBe setOf(expected)

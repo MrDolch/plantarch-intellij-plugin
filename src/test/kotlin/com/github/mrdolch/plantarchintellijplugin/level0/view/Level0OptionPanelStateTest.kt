@@ -1,5 +1,6 @@
 package com.github.mrdolch.plantarchintellijplugin.level0.view
 
+import com.github.mrdolch.plantarchintellijplugin.configuration.Configuration
 import com.github.mrdolch.plantarchintellijplugin.level0.Level0Configuration
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContain
@@ -106,6 +107,35 @@ class Level0OptionPanelStateTest :
         state.enabledCollectors shouldNotContain "database"
         state.toConfiguration().isEnabled("database") shouldBe false
         state.enabledCollectors shouldContain "main-method"
+      }
+
+      "default state uses global level0 settings without overrides" {
+        val globals =
+          Configuration().apply {
+            level0PlantumlOptions = "global level0 styles"
+            level0EnabledCollectors = mutableSetOf("gradle")
+            level0CollectorExcludes = mutableMapOf("gradle" to "test")
+          }
+        val state =
+          Level0OptionPanelState.createDefault(
+            projectName = "Demo",
+            targetPlantarchFile = "/tmp/level-0-diagram.plantarch",
+            globals = globals,
+          )
+
+        state.plantumlInlineOptions shouldBe "global level0 styles"
+        state.enabledCollectors shouldBe mutableSetOf("gradle")
+        state.collectorExcludes shouldBe mutableMapOf("gradle" to "test")
+        state.isOverridden(Level0OptionPanelState.SETTING_COLLECTORS) shouldBe false
+
+        val overridden =
+          state.copy(overriddenSettings = mutableSetOf(Level0OptionPanelState.SETTING_COLLECTORS))
+        overridden.enabledCollectors = mutableSetOf("database")
+        overridden.applyGlobalSettings(globals)
+        overridden.enabledCollectors shouldBe mutableSetOf("database")
+
+        overridden.resetToGlobal(Level0OptionPanelState.SETTING_COLLECTORS, globals)
+        overridden.enabledCollectors shouldBe mutableSetOf("gradle")
       }
 
       "collectors disabled in a saved state stay disabled" {

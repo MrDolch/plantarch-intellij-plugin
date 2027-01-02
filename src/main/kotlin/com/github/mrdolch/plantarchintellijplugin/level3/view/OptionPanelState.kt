@@ -47,12 +47,68 @@ data class OptionPanelState(
   var markerClasses: MutableSet<String>,
   var showLibraries: Boolean = false,
   var showDependencies: Dependency = Dependency(),
+  /**
+   * Names of settings that are explicitly overridden for this diagram. A null set means the file
+   * was written by an older plugin version and all global-capable values are local overrides.
+   */
+  var overriddenSettings: MutableSet<String>? = null,
 ) {
   fun toYaml(): String = Yaml.Companion.default.encodeToString(serializer(), this)
+
+  fun isOverridden(setting: String): Boolean = overriddenSettings?.contains(setting) ?: true
+
+  fun setOverridden(setting: String, overridden: Boolean) {
+    val overrides =
+      overriddenSettings ?: ALL_GLOBAL_SETTINGS.toMutableSet().also { overriddenSettings = it }
+    if (overridden) overrides.add(setting) else overrides.remove(setting)
+  }
+
+  fun markOverridden(setting: String) = setOverridden(setting, true)
+
+  fun resetToGlobal(setting: String, globals: Configuration) {
+    setOverridden(setting, false)
+    applyGlobalSettings(globals)
+  }
+
+  fun applyGlobalSettings(globals: Configuration) {
+    if (!isOverridden(SETTING_PLANTUML_OPTIONS)) {
+      plamtumlInlineOptions = globals.plantumlOptions
+    }
+    if (!isOverridden(SETTING_MARKER_CLASSES)) {
+      markerClasses = parseMarkerClasses(globals.markerClasses)
+    }
+    if (!isOverridden(SETTING_SHOW_PACKAGES)) {
+      showPackages = globals.showPackages
+    }
+    if (!isOverridden(SETTING_SHOW_METHODS)) {
+      showUseByMethodNames = globals.showMethodNames
+    }
+    if (!isOverridden(SETTING_SHOW_LIBRARIES)) {
+      showLibraries = globals.showLibraries
+    }
+  }
 
   companion object {
     const val MARKER_STARTCONFIG = "@startOptionPanelState"
     const val MARKER_ENDCONFIG = "@endOptionPanelState"
+
+    const val SETTING_PLANTUML_OPTIONS = "plantumlOptions"
+    const val SETTING_MARKER_CLASSES = "markerClasses"
+    const val SETTING_SHOW_PACKAGES = "showPackages"
+    const val SETTING_SHOW_METHODS = "showUseByMethodNames"
+    const val SETTING_SHOW_LIBRARIES = "showLibraries"
+
+    val ALL_GLOBAL_SETTINGS =
+      listOf(
+        SETTING_PLANTUML_OPTIONS,
+        SETTING_MARKER_CLASSES,
+        SETTING_SHOW_PACKAGES,
+        SETTING_SHOW_METHODS,
+        SETTING_SHOW_LIBRARIES,
+      )
+
+    private fun parseMarkerClasses(value: String): MutableSet<String> =
+      value.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
 
     fun createDefaultOptionPanelState(
       project: Project,
@@ -78,9 +134,11 @@ data class OptionPanelState(
         classesToHide = mutableSetOf(),
         showPackages = configuration.showPackages,
         showUseByMethodNames = configuration.showMethodNames,
-        markerClasses = configuration.markerClasses.split("\n").toMutableSet(),
+        markerClasses = parseMarkerClasses(configuration.markerClasses),
         plamtumlInlineOptions = configuration.plantumlOptions,
+        showLibraries = configuration.showLibraries,
         showDependencies = Dependency(),
+        overriddenSettings = mutableSetOf(),
       )
 
     // 1. Eigene kompilierten Klassen
@@ -104,8 +162,14 @@ data class OptionPanelState(
         .map { it.removeSuffix("!") }
         .toSet()
 
-    fun fromYaml(yaml: String): OptionPanelState =
+    fun fromYaml(yaml: String, globals: Configuration? = null): OptionPanelState =
       Yaml(configuration = Yaml.default.configuration.copy(strictMode = false))
         .decodeFromString(serializer(), yaml)
+        .also { state ->
+          if (state.overriddenSettings == null) {
+            state.overriddenSettings = ALL_GLOBAL_SETTINGS.toMutableSet()
+          }
+          if (globals != null) state.applyGlobalSettings(globals)
+        }
   }
 }
